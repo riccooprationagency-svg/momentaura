@@ -20,6 +20,7 @@
  *   V16 every category is declared, and every category page has a product card
  *   V17 a product page's thumbnail strip switches with no script
  *   V18 every delivery region states an arrival time, and /checkout names them all
+ *   V21 a test product never reaches the sitemap or any listing, and is noindex and not in robots.txt
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -46,6 +47,12 @@ const TOKENS = join(SRC, "styles", "tokens.css");
 const SCANNED = new Set([".css", ".astro", ".js", ".mjs", ".ts", ".html", ".json"]);
 
 const failures = [];
+
+/* Products flagged `test: true` in products.json. Read here, at the top, because V13
+   and V21 both ask about them and a constant used before it is declared is a crash. */
+const TEST_SLUGS = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"))
+  .filter((p) => p.test === true)
+  .map((p) => p.slug);
 const notes = [];
 const fail = (check, msg) => failures.push(`${check}  ${msg}`);
 const rel = (p) => relative(ROOT, p).replace(/\\/g, "/");
@@ -1597,6 +1604,12 @@ if (existsSync(DIST)) {
         fail("V13", "robots.txt does not point at the sitemap");
       }
 
+      /* A test product is never invited to a crawler. V21 asks the same of every
+         listing; this is the sitemap half, where V13 already reads the file. */
+      for (const slug of TEST_SLUGS) {
+        if (locs.some((loc) => loc.endsWith(`/products/${slug}`))) fail("V13", `the sitemap names the test product  /products/${slug}`);
+      }
+
       const listed = new Set();
       for (const loc of locs) {
         if (!loc.startsWith(`${base}/`) && loc !== `${base}/`) {
@@ -1611,7 +1624,8 @@ if (existsSync(DIST)) {
       }
 
       for (const path of built) {
-        if (!closed.includes(path) && !listed.has(path)) {
+        const testPage = TEST_SLUGS.some((slug) => path === `/products/${slug}`);
+        if (!closed.includes(path) && !listed.has(path) && !testPage) {
           fail("V13", `built page is in no sitemap, so nothing will find it  ${path}`);
         }
       }
@@ -1639,8 +1653,17 @@ if (existsSync(DIST)) {
       if (closed.includes(self) && !noindex) {
         fail("V13", `robots.txt disallows ${self} but the page does not say noindex — a crawler that found the URL another way will index it`);
       }
-      if (!closed.includes(self) && noindex) {
+      /* A test product's page is the one deliberate exception, and it is the
+         opposite of the robots.txt rule for the order pages: it says noindex and is
+         NOT disallowed. A Disallow would publish the slug in a public file and stop
+         a crawler fetching the page, which is how it would never see the noindex. V21
+         requires the noindex. */
+      const testPage = TEST_SLUGS.some((slug) => self === `/products/${slug}`);
+      if (!closed.includes(self) && noindex && !testPage) {
         fail("V13", `${self} says noindex but robots.txt does not close it — one of the two is wrong`);
+      }
+      if (closed.includes(self) && testPage) {
+        fail("V13", `robots.txt disallows the test product ${self} — that publishes the slug and hides the noindex from crawlers`);
       }
     }
 
@@ -1958,6 +1981,14 @@ function socialViolations(pages, expected) {
  *  pages: [{ slug, html }] for every declared slug, html null when not built.
  *  everyInData: every category products.json uses, listed or not, which is what
  *  the "declared" rule reads; it defaults to inData. */
+/** The categories that hold a LISTED product: a photograph, and not a test product.
+ *  Written once so the check and its fixtures cannot disagree about it. */
+const listedCategories = (data) => [
+  ...new Set(
+    data.filter((p) => Array.isArray(p.photos) && p.photos.length > 0 && p.test !== true).map((p) => p.category)
+  ),
+];
+
 function categoryViolations(declared, inData, pages, everyInData = inData) {
   const out = [];
   for (const slug of everyInData) {
@@ -1988,17 +2019,21 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
   if (declared.length === 0) fail("V16", "no CATEGORY_COPY entries found in src/lib/products.ts — the block moved and this check is blind");
 
   const data = JSON.parse(readFileSync(join(SRC, "data", "products.json"), "utf8"));
-  /* "Has products" means has a LISTED product: photos.length > 0, the definition
-     in src/lib/products.ts isListed. That file is the source of truth and the two
+  /* "Has products" means has a LISTED product: photos.length > 0 and not a test
+     product, the definition in src/lib/products.ts isListed. That file is the source of truth and the two
      must change together. A product with no photograph is still built at
      /products/<slug> but is listed nowhere, so a category holding only such
      products has no page, and must not be required to. The declared-in-CATEGORY_COPY
      rule still reads every category in the data, listed or not. */
   const everyInData = [...new Set(data.map((p) => p.category))];
-  const inData = [...new Set(data.filter((p) => Array.isArray(p.photos) && p.photos.length > 0).map((p) => p.category))];
+  const inData = listedCategories(data);
 
   /* Self-test. A check that has never been seen to fail is a comment. */
   const card = `<article class="card" data-system="light"><a href="/products/x">x</a></article>`;
+  const testFixture = [
+    { category: "hoodies", photos: ["p"] },
+    { category: "t-shirts", photos: ["p"], test: true },
+  ];
   const cases = [
     ["the shipped shape: one declared, one empty and unbuilt", ["hoodies", "watches"], ["hoodies"], [{ slug: "hoodies", html: card }, { slug: "watches", html: null }], null],
     ["a category nobody declared", ["hoodies"], ["hoodies", "scarves"], [{ slug: "hoodies", html: card }], `"scarves" is in products.json but not declared`],
@@ -2010,6 +2045,12 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
        in the data, inData only those holding a listed product. */
     ["a declared category holding only unlisted products needs no page", ["hoodies", "bucket-hats"], ["hoodies"], [{ slug: "hoodies", html: card }, { slug: "bucket-hats", html: null }], null, ["hoodies", "bucket-hats"]],
     ["an undeclared category present only on unlisted products", ["hoodies"], ["hoodies"], [{ slug: "hoodies", html: card }], `"scarves" is in products.json but not declared`, ["hoodies", "scarves"]],
+    /* A test product with a photograph is still not listed: its category is not
+       "with products" because of it, so it needs no page, and a page built for it
+       is a leak. */
+    ["a category holding only a test product with a photograph needs no page", ["hoodies", "t-shirts"], listedCategories(testFixture), [{ slug: "hoodies", html: card }, { slug: "t-shirts", html: null }], null, ["hoodies", "t-shirts"]],
+    ["a category held only by a test product that was given a page", ["hoodies", "t-shirts"], listedCategories(testFixture), [{ slug: "hoodies", html: card }, { slug: "t-shirts", html: card }], `"t-shirts" has no products but has a built page`, ["hoodies", "t-shirts"]],
+    ["a category held by a test product AND a listed one still needs its page", ["t-shirts"], listedCategories([...testFixture, { category: "t-shirts", photos: ["p"] }]), [{ slug: "t-shirts", html: null }], `"t-shirts" has products but no built page`],
   ];
   let ok = 0;
   for (const [label, d, i, p, mustSay, every] of cases) {
@@ -2017,7 +2058,7 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
     if (mustSay === null ? found.length === 0 : found.some((m) => m.includes(mustSay))) ok++;
     else fail("V16", `self-test: ${label} should ${mustSay === null ? "pass" : `fail with ${mustSay}`}, got: ${found.join("; ") || "no violation"}`);
   }
-  console.log(`  V16 category self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+  console.log(`  V16 category self-test ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[4] === null).length} pass, ${cases.filter((c) => c[4] !== null).length} fail by name)`);
 
   if (existsSync(DIST)) {
     const pages = declared.map((slug) => {
@@ -2059,7 +2100,7 @@ function audienceViolations(declared, data, pages) {
      two must change together. A product with an audience and no photographs is
      built at /products/<slug> but listed nowhere, so no /for page may be required
      to carry it. It may not appear on one either: that is the last violation below. */
-  const isListed = (p) => Array.isArray(p.photos) && p.photos.length > 0;
+  const isListed = (p) => Array.isArray(p.photos) && p.photos.length > 0 && p.test !== true;
   for (const a of declared) {
     const html = pages[a] ?? null;
     const wanted = data.filter((p) => isListed(p) && p.audience.includes(a)).map((p) => p.slug);
@@ -2075,7 +2116,7 @@ function audienceViolations(declared, data, pages) {
     for (const slug of listed) {
       const product = data.find((p) => p.slug === slug);
       if (!product) out.push(`/for/${a} lists "${slug}", which is not in products.json`);
-      else if (!isListed(product)) out.push(`/for/${a} lists "${slug}", which is not listed (no photographs)`);
+      else if (!isListed(product)) out.push(`/for/${a} lists "${slug}", which is not listed (no photographs, or a test product)`);
       else if (product.audience.length === 0) out.push(`/for/${a} lists "${slug}", whose audience is empty`);
       else if (!product.audience.includes(a)) out.push(`/for/${a} lists "${slug}", whose audience does not include "${a}"`);
     }
@@ -2100,6 +2141,8 @@ function audienceViolations(declared, data, pages) {
     { slug: "cropped", audience: ["women"], photos: ["p"] },
     { slug: "hat", audience: [], photos: ["p"] },
     { slug: "bare", audience: ["women"], photos: [] },
+    /* A test product with a photograph and an audience: still not listed. */
+    { slug: "testy", audience: ["men", "women"], photos: ["p"], test: true },
   ];
   const good = { men: cardFor("tee"), women: cardFor("tee") + cardFor("cropped") };
   const cases = [
@@ -2111,6 +2154,8 @@ function audienceViolations(declared, data, pages) {
     ["an audience with products and no page", { ...good, women: null }, `audience "women" has products but no built page`],
     ["an unlisted product with an audience is not required on its page", good, null],
     ["an unlisted product on a page", { ...good, women: good.women + cardFor("bare") }, `"bare", which is not listed`],
+    ["a test product with a photograph is not required on its page", good, null],
+    ["a test product with a photograph on a page", { ...good, men: good.men + cardFor("testy") }, `"testy", which is not listed`],
   ];
   let ok = 0;
   for (const [label, pages, mustSay] of cases) {
@@ -2118,7 +2163,7 @@ function audienceViolations(declared, data, pages) {
     if (mustSay === null ? found.length === 0 : found.some((x) => x.includes(mustSay))) ok++;
     else fail("V16", `self-test: ${label} should ${mustSay === null ? "pass" : `fail with ${mustSay}`}, got: ${found.join("; ") || "no violation"}`);
   }
-  console.log(`  V16 audience self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+  console.log(`  V16 audience self-test ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[2] === null).length} pass, ${cases.filter((c) => c[2] !== null).length} fail by name)`);
 
   if (existsSync(DIST)) {
     const pages = {};
@@ -2487,6 +2532,79 @@ if (existsSync(RECEIVED)) {
     }
   }
   console.log(`  V20 retired products  ${RETIRED.length} slug(s), a hidden row on /track and /order-received, on no other page`);
+}
+
+/* ---------- V21 — a test product never reaches a listing or the sitemap ----------
+ *
+ * A product flagged `test: true` is built, because a direct link and an order must
+ * still work while it has stock, and it is OFFERED nowhere. The mechanism is one
+ * line (isListed in src/lib/products.ts) plus the sitemap filter and the noindex on
+ * its page. It is deliberately NOT in robots.txt. This gate is what stops any one of those
+ * quietly regressing, and it asks the built output rather than the source: a page
+ * that mentions the slug and is not one of the pages allowed to is a leak.
+ *
+ * ALLOWED to name it: its own page, and the four pages that carry one hidden row
+ * per orderable product (/order, /checkout, /order-received, /track) so that a
+ * line can be shown. Everything else, including the sitemap, the homepage, every
+ * category, audience and campaign page and every other product page (the related
+ * row), must not contain the slug at all.
+ *
+ * It has a self-test, as the other gates do: fixtures that must pass and fixtures
+ * that must fail BY NAME, so a gate that has stopped looking says so. */
+
+/** files: Map of dist-relative path to text. Returns the violations. */
+function testLeaks(files, slugs) {
+  const out = [];
+  for (const slug of slugs) {
+    const own = `dist/products/${slug}/index.html`;
+    const allowed = new Set([own, "dist/order/index.html", "dist/checkout/index.html", "dist/order-received/index.html", "dist/track/index.html"]);
+    for (const [path, text] of files) {
+      if (!allowed.has(path) && text.includes(slug)) out.push(`${path} names the test product "${slug}"`);
+    }
+  }
+  return out;
+}
+
+{
+  const cases = [
+    ["a clean tree", new Map([["dist/index.html", "<a href=/t-shirts>"], ["dist/sitemap.xml", "<loc>/products/crew-tee</loc>"], ["dist/order/index.html", 'data-slug="test-x"'], ["dist/products/test-x/index.html", "test-x"]]), null],
+    ["the sitemap", new Map([["dist/sitemap.xml", "<loc>/products/test-x</loc>"]]), "dist/sitemap.xml"],
+    ["a category page", new Map([["dist/t-shirts/index.html", '<a href="/products/test-x">']]), "dist/t-shirts/index.html"],
+    ["the homepage", new Map([["dist/index.html", "test-x"]]), "dist/index.html"],
+    ["another product page (the related row)", new Map([["dist/products/crew-tee/index.html", "/products/test-x"]]), "dist/products/crew-tee/index.html"],
+  ];
+  let ok = 0;
+  for (const [label, files, mustName] of cases) {
+    const found = testLeaks(files, ["test-x"]);
+    if (mustName === null) {
+      if (found.length === 0) ok++;
+      else fail("V21", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustName))) ok++;
+    else fail("V21", `self-test: ${label} should fail naming ${mustName}, got: ${found.join("; ") || "no violation"}`);
+  }
+  console.log(`  V21 test self-test    ${ok}/${cases.length} fixtures behave (1 passes, ${cases.length - 1} fail by name)`);
+}
+
+if (existsSync(DIST)) {
+  const files = new Map(
+    walkAll(DIST)
+      .filter((f) => /\.(html|xml|txt)$/.test(f) && !f.endsWith("robots.txt"))
+      .map((f) => [rel(f), readFileSync(f, "utf8")])
+  );
+  const found = testLeaks(files, TEST_SLUGS);
+  for (const message of found) fail("V21", message);
+
+  /* The page that is allowed to name it must say noindex. It must NOT be in
+     robots.txt: a Disallow publishes the slug in a public file and stops a crawler
+     reading the noindex, so the two together defeat each other. */
+  const robotsPath = join(DIST, "robots.txt");
+  const robots = existsSync(robotsPath) ? readFileSync(robotsPath, "utf8") : "";
+  for (const slug of TEST_SLUGS) {
+    const page = files.get(`dist/products/${slug}/index.html`) ?? "";
+    if (!/<meta\s[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(page)) fail("V21", `/products/${slug} does not say noindex`);
+    if (robots.includes(slug)) fail("V21", `robots.txt names the test product "${slug}" — that publishes it, and hides the noindex from crawlers`);
+  }
+  console.log(`  V21 test products     ${TEST_SLUGS.length} flagged, none in the sitemap or any listing, each noindex, and none named in robots.txt${found.length ? `, ${found.length} LEAK(S)` : ""}`);
 }
 
 /* ---------- report ---------- */

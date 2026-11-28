@@ -57,7 +57,8 @@ export const GET: APIRoute = () => {
         ...STATIC,
         ...categories.map((category) => `/${category.slug}`),
         ...audiencesWithPages().map((audience) => `/for/${audience}`),
-        ...products.map((product) => `/products/${product.slug}`),
+        /* A test product is never offered to a crawler. */
+        ...products.filter((product) => product.test !== true).map((product) => `/products/${product.slug}`),
       ];
 
   /* No <lastmod>, <changefreq> or <priority>. Every one of them would be a

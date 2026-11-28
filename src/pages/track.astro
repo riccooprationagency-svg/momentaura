@@ -28,8 +28,14 @@ import Base from "../layouts/Base.astro";
 import Button from "../components/Button.astro";
 import Field from "../components/Field.astro";
 import OrderHelp from "../components/OrderHelp.astro";
-import { products, price } from "../lib/products";
+import { products, price, historicVariantsOf } from "../lib/products";
 import { retired } from "../lib/retired";
+/* One hidden row per combination the data has EVER offered, switched on or not.
+   This screen describes an order that was already placed, so a colour or size
+   withdrawn since (available: false) must still have a line to appear on. The
+   live pages (/order, /checkout) use variantsOf and only offer what is on. */
+const rows = products.flatMap((product) => historicVariantsOf(product).map((variant) => ({ product, variant })));
+
 import { REACH } from "../../functions/api/_site.js";
 ---
 
@@ -78,7 +84,7 @@ import { REACH } from "../../functions/api/_site.js";
         ></p>
 
         <div class="track__actions">
-          <Button variant="filled" type="submit" data-track-submit>Find the order</Button>
+          <Button variant="filled" type="submit" data-track-submit data-busy="Looking for the order">Find the order</Button>
         </div>
       </form>
 
@@ -153,15 +159,16 @@ import { REACH } from "../../functions/api/_site.js";
 
         <ul class="track__lines" role="list">
           {
-            products.map((product) => (
+            rows.map(({ product, variant }) => (
               <li
                 class="tline"
                 data-line
                 data-slug={product.slug}
+                data-key={variant.key}
                 data-price={product.price}
                 hidden
               >
-                <span class="tline__name">{product.name}</span>
+                <span class="tline__name">{product.name}{variant.label ? ` (${variant.label})` : ""}</span>
                 <span class="tline__qty">
                   <span data-qty>0</span> &times; {price(product.price)}
                 </span>
@@ -171,7 +178,7 @@ import { REACH } from "../../functions/api/_site.js";
           }
           {
             retired.map((item) => (
-              <li class="tline" data-line data-retired data-slug={item.slug} data-price={item.price} hidden>
+              <li class="tline" data-line data-retired data-slug={item.slug} data-key={item.slug} data-price={item.price} hidden>
                 <span class="tline__name">{item.name}</span>
                 <span class="tline__qty">
                   <span data-qty>0</span> &times; {price(item.price)}

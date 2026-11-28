@@ -68,6 +68,8 @@ globalThis.__site = JSON.parse(readFileSync(join(ROOT, "src", "data", "site.json
 globalThis.__catalogue = [
   { slug: "crew-tee", name: "Crew tee", price: 650, stock: 6, leadTimeDays: null },
   { slug: "quick-cap", name: "Quick cap", price: 900, stock: 4, leadTimeDays: 5 },
+  /* Black was switched off after the order below was placed. */
+  { slug: "colour-tee", name: "Colour tee", price: 1000, stock: 10, leadTimeDays: null, colours: [{ label: "Black", available: false }, { label: "White" }], sizes: [{ label: "M" }] },
 ];
 
 const { onRequest } = await import(pathToFileURL(join(scratch, "track.js")).href);
@@ -318,6 +320,40 @@ await check("A PAID ORDER WHOSE LINE NAMES A RETIRED SLUG IS STILL FOUND, WITH I
   eq(body.items, [{ slug: "retired-tee", qty: 1 }], "the line as recorded");
   eq(body.breakdown, { county: "Nairobi CBD", area: "Kilimani", fee: "Free", subtotal: "KSh 10", total: "KSh 10" }, "amounts as recorded");
   eq("dispatchDate" in body, false, "no date promised for a line with no lead time on file");
+});
+
+await check("AN ORDER PLACED BEFORE THE PRODUCT GAINED COLOURS IS STILL FOUND, AS {slug, qty, size}", async () => {
+  await store({
+    items: [{ slug: "colour-tee", qty: 1, size: "M" }],
+    status: "paid",
+    settledAt: Date.UTC(2026, 8, 2),
+    subtotal: 1000,
+    delivery: { county: "nairobi-cbd", label: "Nairobi CBD", area: "Kilimani", landmark: "Blue gate", fee: 0 },
+    amount: 1000,
+  });
+  const res = await ask(GOOD);
+  eq(res.status, 200, "found");
+  const body = await res.json();
+  eq(body.items, [{ slug: "colour-tee", qty: 1, size: "M" }], "the line as recorded, with no colour invented for it");
+  eq(body.breakdown.total, "KSh 1,000", "amount as recorded");
+});
+
+await check("AN ORDER FOR A COLOUR SWITCHED OFF SINCE IS STILL FOUND, WITH ITS COLOUR AND SIZE, AND NO NAME OR UNIT PRICE LEAKS", async () => {
+  await store({
+    items: [{ slug: "colour-tee", qty: 2, colour: "Black", size: "M", name: "Colour tee", unitPrice: 1000 }],
+    status: "paid",
+    settledAt: Date.UTC(2026, 8, 2),
+    subtotal: 2000,
+    delivery: { county: "nairobi-cbd", label: "Nairobi CBD", area: "Kilimani", landmark: "Blue gate", fee: 0 },
+    amount: 2000,
+  });
+  const res = await ask(GOOD);
+  eq(res.status, 200, "found");
+  const text = await res.text();
+  const body = JSON.parse(text);
+  eq(body.items, [{ slug: "colour-tee", qty: 2, colour: "Black", size: "M" }], "the line as recorded");
+  eq(/unitPrice|"name"/.test(text), false, "the recorded name and unit price stay on the server");
+  eq(body.breakdown.total, "KSh 2,000", "amount as recorded, not recomputed");
 });
 
 /* ---------- the dispatch date ---------- */

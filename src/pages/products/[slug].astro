@@ -39,12 +39,18 @@ import Button from "../../components/Button.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import Gallery from "../../components/Gallery.astro";
 import DeliveryFrom from "../../components/DeliveryFrom.astro";
+import Field from "../../components/Field.astro";
 import { whatsappHref } from "../../lib/site";
 import {
   categories,
   products,
   relatedTo,
   sizeChart,
+  colourOptions,
+  noChoiceReason,
+  sizeOptions,
+  sizeName,
+  hasColours,
   systemFor,
   price,
   isIncoming,
@@ -91,11 +97,28 @@ const incoming = soldOut && isIncoming(product);
 const expectedBy = incoming ? incomingBy(product) : null;
 const chart = sizeChart(product);
 
+// Colours and sizes, as they are switched on in products.json. A product with
+// colours is ordered from this page: the choice rides on the order line.
+const colours = colourOptions(product);
+const sizesOn = sizeOptions(product);
+const coloured = hasColours(product);
+// The colour selected when the page opens. When any colour has photographs of its
+// own, every colour gets a gallery (a colour without any shows the product's), and
+// the buyer's choice swaps which one is showing. When none does, there is one
+// gallery and nothing to swap.
+const firstColour = colours[0]?.label ?? "";
+const swapping = colours.some((c) => (c.photos?.length ?? 0) > 0);
+// In stock but nothing the buyer can choose (every colour or every size switched
+// off): ordering is disabled, with the reason in a line.
+const noChoice = soldOut ? null : noChoiceReason(product);
+
 // Gallery draws the strip from two photographs up; the page only has to make
 // room for it. The second-row photograph needs three: with two, the last one is
 // a thumbnail away already, and the second row would repeat half the shoot.
 const strip = product.photos.length >= 2;
-const closeup = product.photos.length >= 3;
+// The close-up is the product's own last photograph. While colour galleries are
+// swapping it would show one colour beside another colour's gallery, so it is left out.
+const closeup = product.photos.length >= 3 && !swapping;
 
 /* ---------- the information section ----------
  *
@@ -116,7 +139,7 @@ const meta = [product.name, price(product.price)].join(", ");
 const description = product.dispatch ? `${meta}. Dispatched from ${product.dispatch}.` : `${meta}.`;
 ---
 
-<Base title={`${product.name} — MomentAura`} description={description}>
+<Base title={`${product.name} — MomentAura`} description={description} index={product.test !== true}>
   <section class="detail" data-system={system}>
     <div
       class:list={[
@@ -130,7 +153,21 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
            eager at high fetch priority: it is above the fold and the largest
            element on the page, so it is the LCP candidate. -->
       <div class="detail__object">
-        <Gallery product={product} detail />
+        {
+          swapping ? (
+            colours.map((c) => (
+              <div data-colour-gallery={c.label} hidden={c.label !== firstColour}>
+                <Gallery
+                  product={{ ...product, slug: `${product.slug}-${c.label.toLowerCase()}`, photos: c.photos ?? product.photos }}
+                  detail
+                  deferred={c.label !== firstColour}
+                />
+              </div>
+            ))
+          ) : (
+            <Gallery product={product} detail />
+          )
+        }
       </div>
 
       <div class="detail__body">
@@ -143,6 +180,9 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
         }
 
         <h1 class="detail__name">{product.name}</h1>
+
+        {product.test && <p class="detail__test">Test product. Not for sale.</p>}
+
 
         <p class="detail__price">{price(product.price)}</p>
 
@@ -161,10 +201,34 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
           Saying so here is what keeps the buyer from looking for it.
         -->
         {
-          product.sizes.length > 0 && (
-            <p class="detail__sizes">
-              Sizes: {product.sizes.map((s) => s.label).join(", ")}. You choose one at checkout.
-            </p>
+          coloured && !soldOut && !noChoice ? (
+            <div class="detail__options">
+              <fieldset class="detail__colours">
+                <legend class="detail__optlabel">Colour</legend>
+                {colours.map((c, i) => (
+                  <label class="swatch">
+                    <input type="radio" name="colour" value={c.label} checked={i === 0} />
+                    <span>{c.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+              {
+                sizesOn.length > 0 && (
+                  <Field name="size" label="Size" select required>
+                    <option value="" disabled selected>Choose a size</option>
+                    {sizesOn.map((s) => <option value={s.label}>{sizeName(s.label)}</option>)}
+                  </Field>
+                )
+              }
+            </div>
+          ) : (
+            !coloured &&
+            !noChoice &&
+            sizesOn.length > 0 && (
+              <p class="detail__sizes">
+                Sizes: {sizesOn.map((s) => s.label).join(", ")}. You choose one at checkout.
+              </p>
+            )
           )
         }
 
@@ -190,8 +254,12 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
             <Button variant="filled" disabled describedby="detail-closed">
               <span class="detail__soldout">{incoming ? "Not in stock yet" : "Sold out"}</span>
             </Button>
+          ) : noChoice ? (
+            <Button variant="filled" disabled describedby="detail-closed">
+              <span class="detail__soldout">Unavailable</span>
+            </Button>
           ) : (
-            <Button variant="filled" data-add data-slug={product.slug} data-stock={product.stock}>
+            <Button variant="filled" data-add data-slug={product.slug} data-stock={product.stock} data-pick="Choose a size to add this to your order.">
               Add to order
             </Button>
           )
@@ -210,6 +278,14 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
                 to send.
               </p>
             )
+          )
+        }
+
+        {
+          noChoice && (
+            <p class="detail__closed" id="detail-closed">
+              {noChoice} It cannot be ordered until that changes.
+            </p>
           )
         }
 
@@ -555,5 +631,53 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
     .related__grid {
       grid-template-columns: repeat(4, 1fr);
     }
+  }
+  /* A label on a product that exists to test the shop. Data, so mono and muted:
+     never the accent, which means one thing only. */
+  .detail__test {
+    font-family: var(--font-mono);
+    font-size: var(--t-docket);
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  /* Colour and size. Native radios and a native <select>: no script draws them. */
+  .detail__options {
+    display: grid;
+    gap: var(--s-16);
+    max-width: var(--measure);
+  }
+
+  .detail__colours {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-8) var(--s-16);
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .detail__optlabel {
+    padding: 0;
+    font-size: var(--t-label);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-label);
+    color: var(--fg-muted);
+  }
+
+  /* A full thumb-sized target around each colour. */
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-8);
+    min-height: var(--tap-target);
+    cursor: pointer;
+  }
+
+  .swatch input {
+    width: var(--s-16);
+    height: var(--s-16);
+    margin: 0;
+    accent-color: var(--fg);
   }
 </style>

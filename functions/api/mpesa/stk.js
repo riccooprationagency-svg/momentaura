@@ -157,11 +157,20 @@ export async function onRequest({ request, env }) {
    * which Daraja's STK API does not offer. Recorded in BUILD-ORDER section 9. */
   const record = {
     reference: ref,
-    /* A size only on a line whose product is made in sizes, so a record for a
-       pendant does not carry `size: null` that reads as a missing answer. */
-    items: order.lines.map((line) =>
-      line.size === null ? { slug: line.slug, qty: line.qty } : { slug: line.slug, qty: line.qty, size: line.size }
-    ),
+    /* A size and a colour only on a line whose product has them, so a record for
+       a pendant does not carry `size: null` that reads as a missing answer.
+       `name` and `unitPrice` are what the catalogue said when the order was
+       placed, written down so that an order for a product that later leaves the
+       catalogue still reads as what was bought and at what price. Nothing here
+       came from the request: readOrder() looked every one of them up. */
+    items: order.lines.map((line) => ({
+      slug: line.slug,
+      qty: line.qty,
+      ...(line.colour === null ? {} : { colour: line.colour }),
+      ...(line.size === null ? {} : { size: line.size }),
+      name: line.name,
+      unitPrice: line.price,
+    })),
     /* The two halves of the amount, as computed by readOrder(): the items at
        catalogue prices, and the delivery fee for the county key. Kept so the
        record says how the figure below was reached, and so /api/track can show

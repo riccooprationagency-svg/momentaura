@@ -33,7 +33,13 @@ import Base from "../layouts/Base.astro";
 import Button from "../components/Button.astro";
 import OrderHelp from "../components/OrderHelp.astro";
 import DeliveryFrom from "../components/DeliveryFrom.astro";
-import { products, price } from "../lib/products";
+import { products, price, variantsOf, hasColours, sizeOptions } from "../lib/products";
+/* One hidden row per orderable combination: a product with no colours is one row,
+   keyed by its slug as it always was; a product with colours is one row per colour
+   and size that is switched on, keyed slug|colour|size. The cart reveals the ones in
+   the order, so a name, a price and an option never cross out of storage. */
+const rows = products.flatMap((product) => variantsOf(product).map((variant) => ({ product, variant })));
+
 
 // Light. Every product renders light while photography is missing, and an order
 // page in the dark system over a set of kraft placeholders would be the two
@@ -62,11 +68,12 @@ import { products, price } from "../lib/products";
       <div data-order-live hidden>
         <ul class="order__lines" role="list">
           {
-            products.map((product) => (
+            rows.map(({ product, variant }) => (
               <li
                 class="line box"
                 data-line
                 data-slug={product.slug}
+                data-key={variant.key}
                 data-name={product.name}
                 data-price={product.price}
                 data-stock={product.stock}
@@ -76,6 +83,7 @@ import { products, price } from "../lib/products";
                   <a class="line__name" href={`/products/${product.slug}`}>
                     {product.name}
                   </a>
+                  {variant.label && <p class="line__unit">{variant.label}</p>}
                   <p class="line__unit">{price(product.price)} each</p>
                   {/* Muted mono, uppercase, no fill. The Seal fill belongs to
                       the docket's Stock row in a detail view and nowhere else —
@@ -92,7 +100,7 @@ import { products, price } from "../lib/products";
                     type="button"
                     class="step"
                     data-qty-down
-                    aria-label={`Reduce quantity of ${product.name}`}
+                    aria-label={`Reduce quantity of ${product.name} ${variant.label}`.trim()}
                   >
                     <span aria-hidden="true">&minus;</span>
                   </button>
@@ -101,7 +109,7 @@ import { products, price } from "../lib/products";
                     type="button"
                     class="step"
                     data-qty-up
-                    aria-label={`Increase quantity of ${product.name}`}
+                    aria-label={`Increase quantity of ${product.name} ${variant.label}`.trim()}
                   >
                     <span aria-hidden="true">+</span>
                   </button>
@@ -113,7 +121,7 @@ import { products, price } from "../lib/products";
                   type="button"
                   class="line__remove"
                   data-remove
-                  aria-label={`Remove ${product.name} from your order`}
+                  aria-label={`Remove ${product.name} ${variant.label} from your order`.replace('  ', ' ')}
                 >
                   Remove
                 </button>
@@ -146,7 +154,7 @@ import { products, price } from "../lib/products";
           Prose in Archivo, never mono: this is a sentence, not a status label.
           Written by the cart, which is why it ships empty rather than stubbed.
         -->
-        <p class="order__blocked" id="order-blocked" data-order-blocked hidden></p>
+        <p class="order__blocked" id="order-blocked" data-order-blocked data-text=" is sold out, so this order cannot be sent. Remove it to continue with the rest." hidden></p>
 
         <div class="order__actions">
           <!--

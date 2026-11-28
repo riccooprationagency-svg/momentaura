@@ -71,9 +71,12 @@ interface Props {
   last?: boolean;
   /** The homepage hero's group render. Used instead of `product`. */
   image?: HeroImage;
+  /** A detail gallery that is not the one showing: every image lazy, so a colour
+   *  the buyer has not chosen costs nothing until they choose it. */
+  deferred?: boolean;
 }
 
-const { product, detail = false, last = false, image } = Astro.props;
+const { product, detail = false, last = false, image, deferred = false } = Astro.props;
 
 if (!image && !product) throw new Error("Gallery: pass a product or an image.");
 
@@ -242,8 +245,8 @@ const group = `photo-${product?.slug}`;
                 alt={photo.alt}
                 width={photo.width}
                 height={photo.height}
-                loading={i === 0 ? "eager" : "lazy"}
-                fetchpriority={i === 0 ? "high" : undefined}
+                loading={i === 0 && !deferred ? "eager" : "lazy"}
+                fetchpriority={i === 0 && !deferred ? "high" : undefined}
                 decoding="async"
               />
             </picture>
@@ -270,6 +273,7 @@ const group = `photo-${product?.slug}`;
                 alt=""
                 width={photo.width}
                 height={photo.height}
+                loading={deferred ? "lazy" : undefined}
                 decoding="async"
               />
             </picture>
@@ -287,7 +291,7 @@ const group = `photo-${product?.slug}`;
            CLAUDE.md's lazy rule applies, and that includes the first image of a
            card or a homepage reveal: both sit under the hero. The hero's own
            picture is the exception, and it arrives as `image`. */
-        const lead = detail && !last && i === 0;
+        const lead = detail && !last && !deferred && i === 0;
 
         return (
           <>

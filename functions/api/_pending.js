@@ -188,10 +188,20 @@ async function markSold(env, record) {
 
   const kv = binding(env);
   const at = Date.now();
+
+  /* ONE MARKER PER PRODUCT, so the lines are summed by slug first. The key is
+     sold:<slug>:<reference>, and an order can hold several lines of one slug (a
+     colour or a size each): written line by line, the second would overwrite the
+     first and the paid order would be counted short. */
+  const totals = new Map();
   for (const { slug, qty } of record.items) {
     if (typeof slug !== "string" || !slug || !Number.isInteger(qty) || qty < 1) {
       throw new Error("a paid order line with no slug or quantity cannot be counted");
     }
+    totals.set(slug, (totals.get(slug) ?? 0) + qty);
+  }
+
+  for (const [slug, qty] of totals) {
     const key = soldKey(slug, record.reference);
     const { value, metadata } = await kv.getWithMetadata(key);
     const kept = value !== null && Number.isFinite(metadata?.at) ? metadata.at : at;

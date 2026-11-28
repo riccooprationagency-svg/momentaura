@@ -33,7 +33,13 @@ import Button from "../components/Button.astro";
 import Field from "../components/Field.astro";
 import OrderHelp from "../components/OrderHelp.astro";
 import CountyOptions from "../components/CountyOptions.astro";
-import { products, price } from "../lib/products";
+import { products, price, variantsOf, hasColours, sizeOptions } from "../lib/products";
+/* One hidden row per orderable combination: a product with no colours is one row,
+   keyed by its slug as it always was; a product with colours is one row per colour
+   and size that is switched on, keyed slug|colour|size. The cart reveals the ones in
+   the order, so a name, a price and an option never cross out of storage. */
+const rows = products.flatMap((product) => variantsOf(product).map((variant) => ({ product, variant })));
+
 import { GATEWAY_NAME } from "../../functions/api/_daraja.js";
 import { MAX_AREA, MAX_LANDMARK } from "../../functions/api/_order.js";
 import { REACH } from "../../functions/api/_site.js";
@@ -153,7 +159,7 @@ const groups = timingGroups();
               autocomplete="off"
               hint="Checked again when you pay."
             />
-            <Button variant="ghost" type="button" data-promo-apply>Apply</Button>
+            <Button variant="ghost" type="button" data-promo-apply data-busy="Checking the code">Apply</Button>
           </div>
           <p
             class="checkout__error"
@@ -197,7 +203,7 @@ const groups = timingGroups();
             <!-- data-pay is the label the cart extends with the total once a
                  county is chosen: "Pay with M-Pesa — KSh 900". Until then, and
                  with JavaScript off, it is the plain verb. -->
-            <Button variant="filled" type="submit" data-checkout-submit data-pay={`Pay with ${GATEWAY_NAME}`}>
+            <Button variant="filled" type="submit" data-checkout-submit data-busy="Sending the payment prompt" data-pay={`Pay with ${GATEWAY_NAME}`}>
               Pay with {GATEWAY_NAME}
             </Button>
             <a class="checkout__back" href="/order">Back to your order</a>
@@ -209,17 +215,18 @@ const groups = timingGroups();
 
           <ul class="summary__lines" role="list">
             {
-              products.map((product) => (
+              rows.map(({ product, variant }) => (
                 <li
                   class="summary__line"
                   data-line
                   data-slug={product.slug}
+                  data-key={variant.key}
                   data-name={product.name}
                   data-price={product.price}
                   data-stock={product.stock}
                   hidden
                 >
-                  <span class="summary__name">{product.name}</span>
+                  <span class="summary__name">{product.name}{variant.label ? ` (${variant.label})` : ""}</span>
                   <span class="summary__qty">
                     <span data-qty>0</span> &times; {price(product.price)}
                   </span>
@@ -233,11 +240,11 @@ const groups = timingGroups();
                       matches it against the product's own labels.
                       One size per product per order, because the order has one
                       line per product — see the PR for phase 4. */}
-                  {product.sizes.length > 0 && (
+                  {product.sizes.length > 0 && !hasColours(product) && (
                     <div class="summary__size">
                       <Field name={`size-${product.slug}`} label={`${product.name} size`} select required form="checkout-form">
                         <option value="" disabled selected>Choose a size</option>
-                        {product.sizes.map((size) => <option value={size.label}>{size.label}</option>)}
+                        {sizeOptions(product).map((size) => <option value={size.label}>{size.label}</option>)}
                       </Field>
                     </div>
                   )}

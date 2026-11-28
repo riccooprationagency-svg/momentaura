@@ -80,8 +80,9 @@ function itemsSubtotal(lines) {
     if (line === null || typeof line !== "object") return null;
     const { slug, qty } = line;
     const product = typeof slug === "string" ? BY_SLUG.get(slug) : undefined;
-    if (!product || seen.has(slug) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return null;
-    seen.add(slug);
+    const key = `${slug}|${typeof line.colour === "string" ? line.colour : ""}|${typeof line.size === "string" ? line.size : ""}`;
+    if (!product || seen.has(key) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return null;
+    seen.add(key);
     subtotal += product.price * qty;
   }
   return subtotal;
