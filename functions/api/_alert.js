@@ -27,11 +27,13 @@
  *   not alert.
  */
 
-import { nameForSlug } from "./_order.js";
+import { imageFor, nameForSlug } from "./_order.js";
 
 const MAX_NAME = 80;
 const MAX_AREA = 80;
 const MAX_LANDMARK = 120;
+const MAX_PHOTOS = 3;
+const MAX_RECEIPT = 30;
 
 export function formatEastAfricaTime(timestamp) {
   const d = new Date(timestamp);
@@ -49,16 +51,21 @@ export function formatEastAfricaTime(timestamp) {
   );
 }
 
+/* The name the order was placed under (written on the record when it was priced),
+ * else the catalogue's, so an order for a product that has left the catalogue
+ * still reads as what was bought. Then the colour and size, when there are any. */
+function itemLabel(item) {
+  const name = typeof item.name === "string" && item.name ? item.name : nameForSlug(item.slug);
+  const options = [item.colour, item.size].filter((v) => typeof v === "string" && v);
+  return options.length ? `${name} (${options.join(", ")})` : name;
+}
+
 export function formatAlertMessage(record) {
   const ref = record.reference || "";
   const total = `KSh ${Number(record.amount || 0).toLocaleString("en-KE")}`;
 
   const items = Array.isArray(record.items) ? record.items : [];
-  const itemLines = items.map((item) => {
-    const name = nameForSlug(item.slug);
-    const sizePart = item.size ? ` (${item.size})` : "";
-    return `${item.qty}x ${name}${sizePart}`;
-  });
+  const itemLines = items.map((item) => `${item.qty}x ${itemLabel(item)}`);
 
   const name = typeof record.name === "string" ? record.name.trim().slice(0, MAX_NAME) : "";
   const phone = typeof record.msisdn === "string" ? record.msisdn : "";
@@ -69,9 +76,17 @@ export function formatAlertMessage(record) {
   const landmark = typeof d.landmark === "string" ? d.landmark.trim().slice(0, MAX_LANDMARK) : "";
   const delivery = [county, area, landmark].filter(Boolean).join(", ");
 
+  /* SAFARICOM'S RECEIPT, when the callback or the status query supplied one, and
+   * never anything else in its place. The store's own reference is not a receipt
+   * and is not substituted: an owner reconciling against an M-Pesa statement who
+   * reads a store reference under that label would look for a payment that does
+   * not carry it. No receipt means no line. */
+  const receipt = typeof record.receipt === "string" ? record.receipt.trim().slice(0, MAX_RECEIPT) : "";
+
   const lines = [
     ref,
     total,
+    ...(receipt ? [`M-Pesa receipt: ${receipt}`] : []),
     ...itemLines,
     name,
     phone,
@@ -121,6 +136,49 @@ async function sendTelegram(env, reference, text) {
   }
 }
 
+/* The picture of what was bought, as its own message AFTER the text. The text has
+ * already been sent and does not wait on this: a picture that cannot be fetched
+ * (the host is down, Telegram refuses the file) costs the owner the picture and
+ * nothing else. Telegram fetches the URL itself, so it has to be an absolute
+ * address on the shop's own origin. */
+async function sendTelegramPhoto(env, reference, photoUrl, caption) {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  const chatId = env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, photo: photoUrl, caption }),
+    });
+    if (!res.ok) {
+      console.log(JSON.stringify({ at: "alert", reference, channel: "telegram", code: "photo_http_error", status: res.status }));
+    }
+  } catch {
+    console.log(JSON.stringify({ at: "alert", reference, channel: "telegram", code: "photo_network_error" }));
+  }
+}
+
+/* One picture per distinct line, at most three, each the chosen colour's own
+ * image when it has one. The origin is configured and never taken from a
+ * request; with none, there is no picture rather than a guessed address. */
+export function alertPhotos(env, record) {
+  const origin = String(env.SITE_ORIGIN || env.MPESA_CALLBACK_ORIGIN || "").replace(/\/$/, "");
+  if (!/^https:\/\//.test(origin)) return [];
+
+  const out = [];
+  const seen = new Set();
+  for (const item of Array.isArray(record.items) ? record.items : []) {
+    const src = imageFor(item.slug, item.colour);
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    out.push({ url: `${origin}${src}`, caption: `${record.reference || ""} ${itemLabel(item)}`.trim() });
+    if (out.length === MAX_PHOTOS) break;
+  }
+  return out;
+}
+
 async function sendEmail(env, reference, text) {
   const apiKey = env.ALERT_EMAIL_API_KEY;
   const from = env.ALERT_EMAIL_FROM;
@@ -158,7 +216,13 @@ export async function sendAlerts(env, record) {
     const ref = record.reference || "";
 
     await Promise.allSettled([
-      sendTelegram(env, ref, message),
+      /* Text first, then the pictures, in one chain: a photo is only attempted
+         once the message it illustrates has been sent. */
+      sendTelegram(env, ref, message).then(async () => {
+        for (const photo of alertPhotos(env, record)) {
+          await sendTelegramPhoto(env, ref, photo.url, photo.caption);
+        }
+      }),
       sendEmail(env, ref, message),
     ]);
   } catch {

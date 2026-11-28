@@ -49,6 +49,19 @@ globalThis.__catalogue = [
   { slug: "crew-tee", name: "Crew tee", price: 650, stock: 6 },
   { slug: "faith-hoodie", name: "Faith hoodie", price: 3500, stock: 10 },
   { slug: "sized-tee", name: "Sized tee", price: 900, stock: 4, sizes: [{ label: "M" }, { label: "L" }] },
+  /* A colour product: White has its own image set, Black does not. */
+  {
+    slug: "colour-tee",
+    name: "Colour tee",
+    price: 1000,
+    stock: 20,
+    photos: [{ src: "/img/colour-tee-1-800.aaaa1111.webp", alt: "x", width: 800, height: 1067 }],
+    colours: [
+      { label: "Black" },
+      { label: "White", photos: [{ src: "/img/colour-tee-white-1-800.bbbb2222.webp", alt: "x", width: 800, height: 1067 }] },
+    ],
+    sizes: [{ label: "M" }, { label: "XL" }],
+  },
 ];
 
 const { onRequest: adminOrders, _resetJwksCache, _resetBackfillCache, ensurePaidIndex } = await import(
@@ -218,6 +231,7 @@ let telegramCalls = [];
 let emailCalls = [];
 let jwksFetchCount = 0;
 let telegramShouldFail = false;
+let telegramPhotoShouldFail = false;
 
 globalThis.fetch = async (url, options = {}) => {
   const urlStr = String(url);
@@ -233,6 +247,9 @@ globalThis.fetch = async (url, options = {}) => {
   if (urlStr.startsWith("https://api.telegram.org/")) {
     if (telegramShouldFail) {
       return new Response("Telegram error", { status: 500 });
+    }
+    if (telegramPhotoShouldFail && urlStr.endsWith("/sendPhoto")) {
+      throw new TypeError("photo fetch failed");
     }
     const body = options.body ? JSON.parse(options.body) : {};
     telegramCalls.push({ url: urlStr, options, body });
@@ -1174,6 +1191,144 @@ const ALERT_ENV = {
   lacks(combinedLogs, "fake-resend-api-key-abc", "email api key never logged");
   lacks(combinedLogs, "Log Test Buyer", "buyer name never logged");
   lacks(combinedLogs, "254799887766", "buyer phone never logged");
+}
+
+/* ================= paid-order alert: receipt, variant, picture ================= */
+
+console.log("\n  Order alert tests (receipt, colour and size, picture)\n");
+
+const PHOTO_ENV = { ...ALERT_ENV, MPESA_CALLBACK_ORIGIN: "https://momentaurastores.co.ke" };
+
+async function settleOrder({ env = PHOTO_ENV, items, receipt, ref, state = "paid", record = {} }) {
+  const kv = createMockKv();
+  const e = { ORDERS: kv, ...env };
+  const id = `ws_${ref}`;
+  const pending = {
+    reference: ref,
+    checkoutRequestId: id,
+    amount: 2010,
+    status: "pending",
+    createdAt: Date.now(),
+    items,
+    name: "Wanjiku Muthoni",
+    msisdn: "254712999888",
+    delivery: { county: "nairobi-cbd", label: "Nairobi CBD", area: "Moi Avenue", landmark: "Opposite the post office", fee: 0 },
+    ...record,
+  };
+  await putPending(e, id, pending);
+  await putPending(e, refKey(ref), pending);
+  const waits = [];
+  const res = await settle(e, id, { state, amount: record.amount ?? 2010, receipt, via: "callback" }, { waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+  return res;
+}
+
+/* 20. A paid test order: text with name, location, reference, amount, receipt; then the colour's own picture */
+{
+  telegramCalls = [];
+  const res = await settleOrder({
+    ref: "MA-PICT-0001",
+    receipt: "RGX1A2B3C4",
+    items: [{ slug: "colour-tee", qty: 2, colour: "White", size: "XL", name: "Colour tee", unitPrice: 1005 }],
+  });
+  eq(res.outcome, "settled", "settled");
+  eq(telegramCalls.length, 2, "one message and one picture");
+  const [text, photo] = telegramCalls;
+  contains(text.url, "/sendMessage", "the text goes first");
+  contains(text.body.text, "Wanjiku Muthoni", "buyer name");
+  contains(text.body.text, "Nairobi CBD, Moi Avenue, Opposite the post office", "delivery location");
+  contains(text.body.text, "MA-PICT-0001", "order reference");
+  contains(text.body.text, "KSh 2,010", "amount");
+  contains(text.body.text, "2x Colour tee (White, XL)", "colour and size on the line");
+  contains(text.body.text, "M-Pesa receipt: RGX1A2B3C4", "the Safaricom receipt, labelled as such");
+  contains(photo.url, "/sendPhoto", "then the picture");
+  eq(photo.body.photo, "https://momentaurastores.co.ke/img/colour-tee-white-1-800.bbbb2222.webp", "the WHITE image set, not the product's first photo");
+  contains(photo.body.caption, "MA-PICT-0001", "caption names the order");
+}
+
+/* 21. A colour with no image set of its own falls back to the product's photograph */
+{
+  telegramCalls = [];
+  await settleOrder({
+    ref: "MA-PICT-0002",
+    receipt: "RGX9Z8Y7X6",
+    items: [{ slug: "colour-tee", qty: 1, colour: "Black", size: "M", name: "Colour tee", unitPrice: 1000 }],
+  });
+  eq(telegramCalls[1].body.photo, "https://momentaurastores.co.ke/img/colour-tee-1-800.aaaa1111.webp", "the product's photograph");
+}
+
+/* 22. No receipt means no receipt line, and the store reference is never put in its place */
+{
+  telegramCalls = [];
+  await settleOrder({ ref: "MA-NORC-0003", receipt: undefined, items: [{ slug: "crew-tee", qty: 1 }] });
+  lacks(telegramCalls[0].body.text, "receipt", "no receipt line");
+  lacks(telegramCalls[0].body.text, "M-Pesa", "nothing labelled M-Pesa");
+  const msg = formatAlertMessage({ reference: "MA-NORC-0003", amount: 650, receipt: "", items: [] });
+  lacks(msg, "receipt", "an empty receipt is no receipt");
+  const lookalike = formatAlertMessage({ reference: "MA-NORC-0003", amount: 650, receipt: "MA-NORC-0003", items: [] });
+  contains(lookalike, "M-Pesa receipt: MA-NORC-0003", "a receipt is printed as given when the settlement supplied one");
+}
+
+/* 23. A pending order sends nothing; a failed payment sends no paid alert */
+{
+  telegramCalls = [];
+  emailCalls = [];
+  const kv = createMockKv();
+  const e = { ORDERS: kv, ...PHOTO_ENV };
+  const pending = { reference: "MA-PEND-0004", checkoutRequestId: "ws_PEND", amount: 1000, status: "pending", createdAt: Date.now(), items: [{ slug: "crew-tee", qty: 1 }], name: "P", msisdn: "254700000000" };
+  await putPending(e, "ws_PEND", pending);
+  await putPending(e, refKey("MA-PEND-0004"), pending);
+  eq(telegramCalls.length + emailCalls.length, 0, "a pending order alerts nobody");
+  await settleOrder({ ref: "MA-FAIL-0005", state: "failed", items: [{ slug: "crew-tee", qty: 1 }] });
+  eq(telegramCalls.length + emailCalls.length, 0, "a failed payment alerts nobody");
+}
+
+/* 24. THE PICTURE FAILING LEAVES THE TEXT ALERT AND THE SETTLEMENT INTACT */
+{
+  telegramCalls = [];
+  emailCalls = [];
+  telegramPhotoShouldFail = true;
+  const logs = [];
+  const origLog = console.log;
+  console.log = (...a) => logs.push(a.join(" "));
+  const res = await settleOrder({
+    ref: "MA-PHFL-0006",
+    receipt: "RGX0000000",
+    items: [{ slug: "colour-tee", qty: 1, colour: "White", size: "M", name: "Colour tee", unitPrice: 1000 }],
+  });
+  console.log = origLog;
+  telegramPhotoShouldFail = false;
+  eq(res.outcome, "settled", "payment still settled");
+  eq(res.record.status, "paid", "and recorded paid");
+  eq(telegramCalls.length, 1, "the text was sent");
+  contains(telegramCalls[0].url, "/sendMessage", "it is the text");
+  eq(emailCalls.length, 1, "email still sent");
+  contains(logs.join("\n"), "photo_network_error", "the failure is logged by code");
+  lacks(logs.join("\n"), "fake-telegram-bot-token-xyz", "and never with the token");
+}
+
+/* 25. No origin configured: no picture is attempted, the text is unaffected */
+{
+  telegramCalls = [];
+  await settleOrder({
+    env: ALERT_ENV,
+    ref: "MA-NOOR-0007",
+    items: [{ slug: "colour-tee", qty: 1, colour: "White", size: "M", name: "Colour tee", unitPrice: 1000 }],
+  });
+  eq(telegramCalls.length, 1, "text only");
+}
+
+/* 26. A retired product still reads as what was bought, from the name the order recorded */
+{
+  telegramCalls = [];
+  await settleOrder({
+    ref: "MA-RETR-0008",
+    items: [{ slug: "retired-tee", qty: 1, colour: "Black", size: "M", name: "Retired tee", unitPrice: 10 }],
+    record: { amount: 10 },
+  });
+  contains(telegramCalls[0].body.text, "1x Retired tee (Black, M)", "name from the record, not the slug");
+  contains(telegramCalls[0].body.text, "KSh 10", "recorded amount");
+  eq(telegramCalls.length, 1, "no picture for a product with none");
 }
 
 /* Restore fetch */

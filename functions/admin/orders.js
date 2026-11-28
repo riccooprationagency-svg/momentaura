@@ -258,8 +258,9 @@ function renderOrder(order) {
   const items = Array.isArray(order.items) ? order.items : [];
   const linesHtml = items
     .map((item) => {
-      const name = escapeHtml(nameForSlug(item.slug));
-      const sizePart = item.size ? ` (${escapeHtml(item.size)})` : "";
+      const name = escapeHtml(typeof item.name === "string" && item.name ? item.name : nameForSlug(item.slug));
+      const options = [item.colour, item.size].filter((v) => typeof v === "string" && v);
+      const sizePart = options.length ? ` (${escapeHtml(options.join(", "))})` : "";
       return `<li>${escapeHtml(item.qty)} &times; ${name}${sizePart}</li>`;
     })
     .join("");
