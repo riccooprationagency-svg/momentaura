@@ -1981,6 +1981,14 @@ function socialViolations(pages, expected) {
  *  pages: [{ slug, html }] for every declared slug, html null when not built.
  *  everyInData: every category products.json uses, listed or not, which is what
  *  the "declared" rule reads; it defaults to inData. */
+/** The categories that hold a LISTED product: a photograph, and not a test product.
+ *  Written once so the check and its fixtures cannot disagree about it. */
+const listedCategories = (data) => [
+  ...new Set(
+    data.filter((p) => Array.isArray(p.photos) && p.photos.length > 0 && p.test !== true).map((p) => p.category)
+  ),
+];
+
 function categoryViolations(declared, inData, pages, everyInData = inData) {
   const out = [];
   for (const slug of everyInData) {
@@ -2011,17 +2019,21 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
   if (declared.length === 0) fail("V16", "no CATEGORY_COPY entries found in src/lib/products.ts — the block moved and this check is blind");
 
   const data = JSON.parse(readFileSync(join(SRC, "data", "products.json"), "utf8"));
-  /* "Has products" means has a LISTED product: photos.length > 0, the definition
-     in src/lib/products.ts isListed. That file is the source of truth and the two
+  /* "Has products" means has a LISTED product: photos.length > 0 and not a test
+     product, the definition in src/lib/products.ts isListed. That file is the source of truth and the two
      must change together. A product with no photograph is still built at
      /products/<slug> but is listed nowhere, so a category holding only such
      products has no page, and must not be required to. The declared-in-CATEGORY_COPY
      rule still reads every category in the data, listed or not. */
   const everyInData = [...new Set(data.map((p) => p.category))];
-  const inData = [...new Set(data.filter((p) => Array.isArray(p.photos) && p.photos.length > 0).map((p) => p.category))];
+  const inData = listedCategories(data);
 
   /* Self-test. A check that has never been seen to fail is a comment. */
   const card = `<article class="card" data-system="light"><a href="/products/x">x</a></article>`;
+  const testFixture = [
+    { category: "hoodies", photos: ["p"] },
+    { category: "t-shirts", photos: ["p"], test: true },
+  ];
   const cases = [
     ["the shipped shape: one declared, one empty and unbuilt", ["hoodies", "watches"], ["hoodies"], [{ slug: "hoodies", html: card }, { slug: "watches", html: null }], null],
     ["a category nobody declared", ["hoodies"], ["hoodies", "scarves"], [{ slug: "hoodies", html: card }], `"scarves" is in products.json but not declared`],
@@ -2033,6 +2045,12 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
        in the data, inData only those holding a listed product. */
     ["a declared category holding only unlisted products needs no page", ["hoodies", "bucket-hats"], ["hoodies"], [{ slug: "hoodies", html: card }, { slug: "bucket-hats", html: null }], null, ["hoodies", "bucket-hats"]],
     ["an undeclared category present only on unlisted products", ["hoodies"], ["hoodies"], [{ slug: "hoodies", html: card }], `"scarves" is in products.json but not declared`, ["hoodies", "scarves"]],
+    /* A test product with a photograph is still not listed: its category is not
+       "with products" because of it, so it needs no page, and a page built for it
+       is a leak. */
+    ["a category holding only a test product with a photograph needs no page", ["hoodies", "t-shirts"], listedCategories(testFixture), [{ slug: "hoodies", html: card }, { slug: "t-shirts", html: null }], null, ["hoodies", "t-shirts"]],
+    ["a category held only by a test product that was given a page", ["hoodies", "t-shirts"], listedCategories(testFixture), [{ slug: "hoodies", html: card }, { slug: "t-shirts", html: card }], `"t-shirts" has no products but has a built page`, ["hoodies", "t-shirts"]],
+    ["a category held by a test product AND a listed one still needs its page", ["t-shirts"], listedCategories([...testFixture, { category: "t-shirts", photos: ["p"] }]), [{ slug: "t-shirts", html: null }], `"t-shirts" has products but no built page`],
   ];
   let ok = 0;
   for (const [label, d, i, p, mustSay, every] of cases) {
@@ -2040,7 +2058,7 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
     if (mustSay === null ? found.length === 0 : found.some((m) => m.includes(mustSay))) ok++;
     else fail("V16", `self-test: ${label} should ${mustSay === null ? "pass" : `fail with ${mustSay}`}, got: ${found.join("; ") || "no violation"}`);
   }
-  console.log(`  V16 category self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+  console.log(`  V16 category self-test ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[4] === null).length} pass, ${cases.filter((c) => c[4] !== null).length} fail by name)`);
 
   if (existsSync(DIST)) {
     const pages = declared.map((slug) => {
@@ -2082,7 +2100,7 @@ function audienceViolations(declared, data, pages) {
      two must change together. A product with an audience and no photographs is
      built at /products/<slug> but listed nowhere, so no /for page may be required
      to carry it. It may not appear on one either: that is the last violation below. */
-  const isListed = (p) => Array.isArray(p.photos) && p.photos.length > 0;
+  const isListed = (p) => Array.isArray(p.photos) && p.photos.length > 0 && p.test !== true;
   for (const a of declared) {
     const html = pages[a] ?? null;
     const wanted = data.filter((p) => isListed(p) && p.audience.includes(a)).map((p) => p.slug);
@@ -2098,7 +2116,7 @@ function audienceViolations(declared, data, pages) {
     for (const slug of listed) {
       const product = data.find((p) => p.slug === slug);
       if (!product) out.push(`/for/${a} lists "${slug}", which is not in products.json`);
-      else if (!isListed(product)) out.push(`/for/${a} lists "${slug}", which is not listed (no photographs)`);
+      else if (!isListed(product)) out.push(`/for/${a} lists "${slug}", which is not listed (no photographs, or a test product)`);
       else if (product.audience.length === 0) out.push(`/for/${a} lists "${slug}", whose audience is empty`);
       else if (!product.audience.includes(a)) out.push(`/for/${a} lists "${slug}", whose audience does not include "${a}"`);
     }
@@ -2123,6 +2141,8 @@ function audienceViolations(declared, data, pages) {
     { slug: "cropped", audience: ["women"], photos: ["p"] },
     { slug: "hat", audience: [], photos: ["p"] },
     { slug: "bare", audience: ["women"], photos: [] },
+    /* A test product with a photograph and an audience: still not listed. */
+    { slug: "testy", audience: ["men", "women"], photos: ["p"], test: true },
   ];
   const good = { men: cardFor("tee"), women: cardFor("tee") + cardFor("cropped") };
   const cases = [
@@ -2134,6 +2154,8 @@ function audienceViolations(declared, data, pages) {
     ["an audience with products and no page", { ...good, women: null }, `audience "women" has products but no built page`],
     ["an unlisted product with an audience is not required on its page", good, null],
     ["an unlisted product on a page", { ...good, women: good.women + cardFor("bare") }, `"bare", which is not listed`],
+    ["a test product with a photograph is not required on its page", good, null],
+    ["a test product with a photograph on a page", { ...good, men: good.men + cardFor("testy") }, `"testy", which is not listed`],
   ];
   let ok = 0;
   for (const [label, pages, mustSay] of cases) {
@@ -2141,7 +2163,7 @@ function audienceViolations(declared, data, pages) {
     if (mustSay === null ? found.length === 0 : found.some((x) => x.includes(mustSay))) ok++;
     else fail("V16", `self-test: ${label} should ${mustSay === null ? "pass" : `fail with ${mustSay}`}, got: ${found.join("; ") || "no violation"}`);
   }
-  console.log(`  V16 audience self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+  console.log(`  V16 audience self-test ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[2] === null).length} pass, ${cases.filter((c) => c[2] !== null).length} fail by name)`);
 
   if (existsSync(DIST)) {
     const pages = {};
