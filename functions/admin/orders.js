@@ -25,6 +25,7 @@
 
 import { nameForSlug } from "../api/_order.js";
 import { formatEastAfricaTime } from "../api/_alert.js";
+import { planOf } from "../api/_amounts.js";
 import { paidIndexKey, putPending, refKey } from "../api/_pending.js";
 
 const PAGE_SIZE = 20;
@@ -253,7 +254,9 @@ function escapeHtml(value) {
 function renderOrder(order) {
   const ref = escapeHtml(order.reference || "");
   const time = escapeHtml(formatEastAfricaTime(order.createdAt || order.settledAt || Date.now()));
-  const total = `KSh ${Number(order.amount || 0).toLocaleString("en-KE")}`;
+  const plan = planOf(order);
+  const ksh = (value) => `KSh ${Number(value || 0).toLocaleString("en-KE")}`;
+  const total = ksh(plan.total);
 
   const items = Array.isArray(order.items) ? order.items : [];
   const linesHtml = items
@@ -273,7 +276,18 @@ function renderOrder(order) {
   const county = d.label || d.county ? escapeHtml(d.label || d.county) : "";
   const area = typeof d.area === "string" && d.area ? escapeHtml(d.area.trim()) : "";
   const landmark = typeof d.landmark === "string" && d.landmark ? escapeHtml(d.landmark.trim()) : "";
-  const deliveryParts = [county, area, landmark].filter(Boolean).join(", ");
+  /* A pickup order names where it is collected from; it has no county or rider
+     landmark. Escaped like every other buyer-or-record string here. */
+  const deliveryParts =
+    plan.mode === "pickup"
+      ? `Pickup: ${escapeHtml(plan.address ?? "")}`
+      : [county, area, landmark].filter(Boolean).join(", ");
+
+  /* "Paid" alone means the whole total arrived, so a deposit order says what did
+     arrive and what is still owed, in that order, above the order's total. */
+  const planHtml = plan.owing
+    ? `<div class="order-plan"><div>Deposit paid: ${escapeHtml(ksh(plan.deposit))}</div><div>Balance due at pickup: ${escapeHtml(ksh(plan.balanceDue))}</div></div>`
+    : "";
 
   const promoHtml =
     typeof order.promoCode === "string" && order.promoCode
@@ -299,7 +313,8 @@ function renderOrder(order) {
         ${emailHtml}
         ${deliveryParts ? `<div class="order-delivery">${deliveryParts}</div>` : ""}
       </div>
-      <div class="order-total">${total}</div>
+      ${planHtml}
+      <div class="order-total">${plan.owing ? "Order total: " : ""}${escapeHtml(total)}</div>
       ${promoHtml}
     </article>
   `;
@@ -500,6 +515,10 @@ export async function onRequest(context) {
     .order-delivery {
       color: CanvasText;
       overflow-wrap: anywhere;
+    }
+    .order-plan {
+      font-weight: 500;
+      margin-block-start: 0.5rem;
     }
     .order-total {
       font-weight: 500;

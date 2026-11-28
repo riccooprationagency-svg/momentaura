@@ -21,6 +21,8 @@
  *   V17 a product page's thumbnail strip switches with no script
  *   V18 every delivery region states an arrival time, and /checkout names them all
  *   V21 a test product never reaches the sitemap or any listing, and is noindex and not in robots.txt
+ *   V22 the deposit plan is offered on /checkout exactly when site.json pickup.till AND afterPayment.depositPolicy are set
+ *   V23 a browser without :has() sees a neutral line on /order-received and /track, never a dispatch or collection claim
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -2644,6 +2646,202 @@ if (existsSync(DIST)) {
     if (robots.includes(slug)) fail("V21", `robots.txt names the test product "${slug}" — that publishes it, and hides the noindex from crawlers`);
   }
   console.log(`  V21 test products     ${TEST_SLUGS.length} flagged, none in the sitemap or any listing, each noindex, and none named in robots.txt${found.length ? `, ${found.length} LEAK(S)` : ""}`);
+}
+
+/* ---------- V22 — the deposit plan is on exactly when pickup.till AND depositPolicy are set ----------
+ *
+ * The owner has not supplied the shop's till number, so the deposit plan ships
+ * built and OFF. TWO values switch it on: site.json `pickup.till`, and
+ * `delivery.afterPayment.depositPolicy`, what happens to a deposit that is never
+ * collected. src/lib/site.ts refuses to build with a till and no policy; this
+ * repeats that on the data file so the rule survives a rewrite of either. This is
+ * the check that the switch is nothing else: with a till the built /checkout offers the plan and
+ * prints that till, and without one it carries no trace of the plan, so the page can
+ * never invite a buyer to pay half to a number that does not exist, and a till typed
+ * into site.json cannot be forgotten by the template.
+ *
+ * It reads the built page and the data file and nothing else, so it stays true
+ * whichever way the templates are rewritten. The self-test below proves it can fail
+ * in both directions, because a gate that has only ever passed has not been shown to
+ * be able to fail.
+ */
+
+/* Astro prints text HTML-escaped, so a policy with an apostrophe or an ampersand
+   * is on the built page as &#39; or &amp;, never as typed. Both policy checks
+   * compare against the escaped form. */
+const escapeHtml = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+
+function depositProblems(html, till, address, policy = null) {
+  const out = [];
+  const printed = policy === null ? null : escapeHtml(policy);
+  if (till !== null && policy === null) out.push("a till is set and depositPolicy is null: the plan needs both");
+  const offers = /value="?pickup-deposit"?/.test(html);
+  if (!html.includes(address)) out.push("the pickup address from site.json is not on the page");
+  if (till === null) {
+    if (offers) out.push("the deposit option is offered with no till");
+    /* An input tag, not the word: the stylesheet names the attribute in a selector. */
+    if (/<input[^>]*data-half/.test(html)) out.push("the page carries a deposit preview with no till");
+    if (printed !== null && html.includes(printed)) out.push("the page prints a deposit policy with no deposit plan");
+  } else {
+    if (!offers) out.push("a till is set and the deposit option is not offered");
+    if (!html.includes(till)) out.push(`a till is set and "${till}" is not printed`);
+    if (printed !== null && !html.includes(printed)) out.push("a policy is set and is not printed beside the deposit option");
+  }
+  return out;
+}
+
+{
+  const address = "Agro House, First floor, Room 20. Opposite Afya Centre.";
+  const cases = [
+    ["no till, no plan", `${address}`, null, null],
+    ["a till and the plan", `${address} <input value="pickup-deposit" data-half="1"> 123456 THE POLICY`, "123456", null, "THE POLICY"],
+    ["a till with no depositPolicy", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", "needs both"],
+    ["a policy with an apostrophe, printed escaped", `${address} <input value="pickup-deposit" data-half="1"> 123456 It&#39;s kept for 7 days`, "123456", null, "It's kept for 7 days"],
+    ["a policy with an ampersand, printed escaped", `${address} <input value="pickup-deposit" data-half="1"> 123456 Fees &amp; losses`, "123456", null, "Fees & losses"],
+    ["an apostrophe policy that is absent", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", "is not printed beside", "It's kept for 7 days"],
+    ["an ampersand policy that is absent", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", "is not printed beside", "Fees & losses"],
+    ["an escaped policy printed with no plan", `${address} It&#39;s kept for 7 days`, null, "policy with no deposit plan", "It's kept for 7 days"],
+    ["a policy with no plan, printed", `${address} THE POLICY`, null, "policy with no deposit plan", "THE POLICY"],
+    ["no till but the plan is offered", `${address} <input value="pickup-deposit">`, null, "the deposit option is offered with no till"],
+    ["no till but a preview remains", `${address} <input data-half="1">`, null, "deposit preview with no till"],
+    ["a till but no plan", `${address}`, "123456", "deposit option is not offered"],
+    ["a till that is not printed", `${address} <input value="pickup-deposit">`, "123456", "is not printed"],
+    ["the address went missing", "nothing", null, "pickup address"],
+  ];
+  let ok = 0;
+  for (const [label, html, till, mustSay, policy = null] of cases) {
+    const found = depositProblems(html, till, address, policy);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V22", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustSay))) ok++;
+    else fail("V22", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+  }
+  console.log(`  V22 deposit self-test ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[3] === null).length} pass, ${cases.filter((c) => c[3] !== null).length} fail by name)`);
+}
+
+if (existsSync(DIST)) {
+  const siteData = JSON.parse(readFileSync(join(SRC, "data", "site.json"), "utf8"));
+  const pickup = siteData.pickup ?? {};
+  const till = typeof pickup.till === "string" ? pickup.till : null;
+  const policy = typeof siteData.delivery?.afterPayment?.depositPolicy === "string" ? siteData.delivery.afterPayment.depositPolicy.trim() : null;
+  const page = join(DIST, "checkout", "index.html");
+  if (!existsSync(page)) fail("V22", "dist/checkout/index.html was not built");
+  else {
+    const found = depositProblems(readFileSync(page, "utf8"), till, pickup.address ?? "", policy);
+    for (const message of found) fail("V22", `/checkout: ${message}`);
+    console.log(`  V22 deposit plan      ${till === null ? "OFF (pickup.till is null)" : `ON (till ${till})`}${policy === null ? ", no policy" : ", policy stated"}, /checkout agrees${found.length ? `, ${found.length} PROBLEM(S)` : ""}`);
+  }
+}
+
+/* ---------- V23 — without :has(), /order-received and /track read neutral ----------
+ *
+ * Which wording of "paid" a pickup, a deposit or a delivery gets is chosen by CSS
+ * :has(). A browser that cannot evaluate it must not fall back to the delivery
+ * wording: a pickup order told "dispatched from Nairobi" is a false statement on
+ * the screen a buyer keeps. So the default markup is neutral, and every element
+ * that claims a dispatch, an arrival or a collection carries data-needs-has, is
+ * display:none outside the @supports selector(:has(*)) block, and is turned on
+ * only inside it.
+ *
+ * This reads the BUILT page back the way such a browser would: it strips the
+ * @supports block from the stylesheet, requires the default-off rule to survive,
+ * removes every data-needs-has element from the result section, and asserts that
+ * what is left says nothing about dispatching, arriving or collecting, and that
+ * the neutral wording is there to be shown. Zero JavaScript is involved.
+ */
+
+function stripSupports(css) {
+  let out = css;
+  for (;;) {
+    const at = out.indexOf("@supports");
+    if (at === -1) return out;
+    const open = out.indexOf("{", at);
+    let depth = 0;
+    let end = open;
+    for (; end < out.length; end++) {
+      if (out[end] === "{") depth++;
+      else if (out[end] === "}" && --depth === 0) break;
+    }
+    out = out.slice(0, at) + out.slice(end + 1);
+  }
+}
+
+/* Removes each element whose opening tag carries `attr`, with its children. */
+function dropElements(html, attr) {
+  const open = new RegExp(`<(\\w+)\\b[^>]*\\s${attr}[\\s>=][^>]*>`);
+  let out = html;
+  for (let m = open.exec(out); m; m = open.exec(out)) {
+    const tag = m[1];
+    const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, "g");
+    re.lastIndex = m.index + m[0].length;
+    let depth = 1;
+    let end = out.length;
+    for (let t = re.exec(out); t; t = re.exec(out)) {
+      depth += t[1] ? -1 : 1;
+      if (depth === 0) {
+        end = t.index + t[0].length;
+        break;
+      }
+    }
+    out = out.slice(0, m.index) + out.slice(end);
+  }
+  return out;
+}
+
+function neutralProblems(html, sectionClass) {
+  const out = [];
+  const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+  if (!/\[data-needs-has\][^{]*\{[^}]*display:\s*none/.test(stripSupports(css))) {
+    out.push("no rule turns [data-needs-has] off outside the @supports block");
+  }
+  if (!/@supports\s+selector\(:has\(\*\)\)/.test(css)) out.push("the variants are not gated by @supports selector(:has(*))");
+  const start = html.indexOf(`<section class="${sectionClass}"`);
+  const end = html.indexOf("</section>", start);
+  if (start === -1 || end === -1) return [...out, `no <section class="${sectionClass}">`];
+  const section = html.slice(start, end).replace(/<!--[\s\S]*?-->/g, "");
+  if (!/v-neutral/.test(section)) out.push("there is no neutral wording to fall back to");
+  const left = dropElements(section, "data-needs-has").replace(/<[^>]+>/g, " ");
+  const claim = left.match(/dispatch\w*|arriv\w*|collect\w*|ready for/i);
+  if (claim) out.push(`outside data-needs-has the page says "${claim[0]}"`);
+  return out;
+}
+
+{
+  const css = () => `<style>[data-needs-has]{display:none}@supports selector(:has(*)){[data-needs-has]{display:block}}</style>`;
+  const page = (body, style = css()) => `${style}<section class="received">${body}</section>`;
+  const cases = [
+    ["a neutral page", page(`<p class="x-v-neutral">Payment received.</p><p data-needs-has>Dispatched from Nairobi.</p>`), null],
+    ["a variant that is not gated", page(`<p class="x-v-neutral">ok</p><p>Dispatched from Nairobi.</p>`), "dispatched"],
+    ["a collection claim that is not gated", page(`<p class="x-v-neutral">ok</p><div data-needs-has><p>x</p></div><p>Collect from here.</p>`), "collect"],
+    ["no default-off rule", page(`<p class="x-v-neutral">ok</p>`, "<style>@supports selector(:has(*)){[data-needs-has]{display:none}}</style>"), "outside the @supports block"],
+    ["no neutral wording", page(`<p data-needs-has>Dispatched.</p>`), "no neutral wording"],
+    ["a nested variant is removed whole", page(`<p class="x-v-neutral">ok</p><div data-needs-has><div><p>arriving by Monday</p></div></div>`), null],
+  ];
+  let ok = 0;
+  for (const [label, html, mustSay] of cases) {
+    const found = neutralProblems(html, "received");
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V23", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.toLowerCase().includes(mustSay))) ok++;
+    else fail("V23", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+  }
+  console.log(`  V23 neutral self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+}
+
+if (existsSync(DIST)) {
+  for (const [route, sectionClass] of [["order-received", "received"], ["track", "track"]]) {
+    const page = join(DIST, route, "index.html");
+    if (!existsSync(page)) {
+      fail("V23", `dist/${route}/index.html was not built`);
+      continue;
+    }
+    const found = neutralProblems(readFileSync(page, "utf8"), sectionClass);
+    for (const message of found) fail("V23", `/${route}: ${message}`);
+    console.log(`  V23 no-:has() default /${route.padEnd(14)} neutral${found.length ? `, ${found.length} PROBLEM(S)` : ", nothing claims a dispatch or a collection"}`);
+  }
 }
 
 /* ---------- report ---------- */

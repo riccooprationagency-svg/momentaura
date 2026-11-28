@@ -2862,6 +2862,297 @@ await check("T3. products.ts: a test product is not listed even with photographs
   await throwsFor({ sku: "lower case" }, "sku must be");
 });
 
+/* ================= pickup, and the deposit plan =================
+ *
+ * A pickup order is not asked where it is going, costs no delivery, and may be
+ * paid in full or as a deposit of half. The deposit is a real payment through the
+ * same push, callback and settle() as any other: `amount` on the record is the
+ * deposit, so the callback's amount check needs no knowledge of plans.
+ *
+ * The plan is OFF while site.json pickup.till is null, and the shipped file has
+ * it null. A case that needs the plan on sets the till on the substituted
+ * site.json for its own length and puts it back. */
+
+const SITE_PICKUP = globalThis.__site.pickup;
+const PICKUP_ADDRESS = "Agro House, First floor, Room 20. Opposite Afya Centre.";
+const TILL = "123456";
+
+/* TWO values turn the plan on: the till and the policy on uncollected deposits. */
+const SITE_AFTER = globalThis.__site.delivery.afterPayment;
+const withTill = async (fn) => {
+  globalThis.__site.pickup = { ...SITE_PICKUP, till: TILL };
+  globalThis.__site.delivery.afterPayment = { ...SITE_AFTER, depositPolicy: "A deposit that is not collected is stated here." };
+  try {
+    await fn();
+  } finally {
+    globalThis.__site.pickup = SITE_PICKUP;
+    globalThis.__site.delivery.afterPayment = SITE_AFTER;
+  }
+};
+
+/* No county, area or landmark: a pickup order is not asked for them. */
+const PICKUP_ORDER = (way, over = {}) => ({
+  items: [{ slug: "crew-tee", qty: 2 }],
+  name: "Amina Wanjiru",
+  phone: "0712345678",
+  way,
+  ...over,
+});
+
+const settleVia = (amount, id = "ws_CO_TEST_1") => hit(callbackBody({ id, amount }));
+const statusOf = async (reference, id = "ws_CO_TEST_1") => (await askStatus({ checkoutRequestId: id, reference })).json();
+
+await check("K1. the shipped site.json has the pickup address, and no till: the deposit plan ships off", async () => {
+  eq(SITE_PICKUP.address, PICKUP_ADDRESS, "pickup.address, exactly as written");
+  eq(SITE_PICKUP.till, null, "pickup.till is null until the owner supplies it");
+  eq(globalThis.__site.delivery.afterPayment.depositPolicy, null, "no refund or forfeit terms are stated");
+});
+
+await check("K2. pickup, paid in full: no county, area or landmark needed, fee 0, the full total is pushed", async () => {
+  const res = await push(PICKUP_ORDER("pickup-full"));
+  eq(res.status, 200, "status");
+  eq(pushes[0].Amount, 1300, "2 x 650, nothing added for delivery");
+  eq(Object.keys(await res.json()).sort(), ["checkoutRequestId", "reference", "total"], "the response is the one a delivery order gets");
+  const stored = await record();
+  eq([stored.mode, stored.plan, stored.amount, stored.amountPaid, stored.balanceDue], ["pickup", "full", 1300, 0, 0], "mode, plan, amount, amountPaid, balanceDue");
+  eq(stored.delivery, { pickup: true, label: "Pickup", address: PICKUP_ADDRESS, fee: 0 }, "the stored delivery block says pickup and carries the fixed address");
+  eq("till" in stored, false, "a full payment records no till");
+});
+
+await check("K3. pickup ignores a county, a fee, an address and a deposit figure the client sends", async () => {
+  const res = await push(PICKUP_ORDER("pickup-full", {
+    county: "mombasa", area: "Nyali", landmark: "Blue gate",
+    fee: 0, delivery: { fee: 0 }, pickup: "Somewhere else, 1 Fake Road", address: "Somewhere else",
+    deposit: 1, balance: 0, amount: 1, total: 1, mode: "delivery", plan: "deposit",
+  }));
+  eq(res.status, 200, "status");
+  eq(pushes[0].Amount, 1300, "no Mombasa fee of 600, no client amount");
+  const stored = await record();
+  eq(stored.delivery, { pickup: true, label: "Pickup", address: PICKUP_ADDRESS, fee: 0 }, "the address is site.json's");
+  eq([stored.mode, stored.plan], ["pickup", "full"], "mode and plan come from `way` alone");
+  const text = JSON.stringify(stored);
+  lacks(text, "Mombasa", "the county");
+  lacks(text, "Nyali", "the area");
+  lacks(text, "Blue gate", "the landmark");
+  lacks(text, "Fake Road", "the client's pickup point");
+});
+
+await check("K4. delivery is unchanged: no `way` is delivery, and it still needs a county, an area and a landmark", async () => {
+  const res = await push(ORDER);
+  eq(res.status, 200, "status");
+  const stored = await record();
+  eq([stored.mode, stored.plan, stored.balanceDue, stored.amountPaid], ["delivery", "full", 0, 0], "recorded as delivery, full");
+  resetAll();
+  const bare = await push({ items: ORDER.items, name: ORDER.name, phone: ORDER.phone });
+  eq(bare.status, 400, "a delivery order with no county is refused");
+  eq((await bare.json()).field, "county", "the county is what is missing");
+  eq(pushes.length, 0, "nothing was pushed");
+  /* a delivery order cannot carry a deposit: `way: "delivery"` is full */
+  resetAll();
+  await withTill(async () => {
+    await push({ ...ORDER, way: "delivery", plan: "deposit", deposit: 1 });
+    eq(pushes[0].Amount, 1300, "plan is not read from the request");
+  });
+});
+
+await check("K5. a way the shop does not offer is refused, whatever it is", async () => {
+  for (const way of ["pickup", "deposit", "PICKUP-FULL", "", 7, ["pickup-full"], { x: 1 }, "__proto__", "constructor"]) {
+    const res = await push(PICKUP_ORDER(way));
+    eq(res.status, 400, `way ${JSON.stringify(way)}`);
+    const body = await res.json();
+    eq("field" in body, false, "no field is named: the checkout has no slot under the radios, so the message shows above the pay button");
+    has(body.message, "0753 181 901", "and carries the shop number");
+  }
+  eq(pushes.length, 0, "nothing was pushed");
+});
+
+await check("K6. THE SWITCH: with pickup.till null the deposit plan is refused, says why, names a phone number, pushes nothing", async () => {
+  const res = await push(PICKUP_ORDER("pickup-deposit"));
+  eq(res.status, 400, "status");
+  const body = await res.json();
+  eq("field" in body, false, "no field named, so the cart shows it above the pay button");
+  has(body.message, "Paying half now is not available yet", "what happened");
+  has(body.message, "Pay the full amount now", "how to fix it");
+  has(body.message, "0753 181 901", "the shop number");
+  eq(pushes.length, 0, "nothing was pushed");
+  eq([...kv.store.keys()].length, 0, "nothing was recorded");
+  /* a till that is not five to seven digits is no till */
+  for (const till of ["12 3456", "1234", "12345678", "abc123", 123456]) {
+    globalThis.__site.pickup = { ...SITE_PICKUP, till };
+    try {
+      eq((await push(PICKUP_ORDER("pickup-deposit"))).status, 400, `till ${JSON.stringify(till)} is not a till`);
+    } finally {
+      globalThis.__site.pickup = SITE_PICKUP;
+    }
+  }
+});
+
+await check("K6b. a till with NO depositPolicy does not turn the plan on: two values are needed, and the refusal is the same one", async () => {
+  globalThis.__site.pickup = { ...SITE_PICKUP, till: TILL };
+  try {
+    const res = await push(PICKUP_ORDER("pickup-deposit"));
+    eq(res.status, 400, "status");
+    has((await res.json()).message, "Paying half now is not available yet", "refused as if there were no till");
+    eq(pushes.length, 0, "nothing was pushed");
+  } finally {
+    globalThis.__site.pickup = SITE_PICKUP;
+  }
+});
+
+await check("K7. THE DEPOSIT: with a till, the phone is asked for ceil(total / 2), the rest is balanceDue, and the till is recorded", async () => {
+  await withTill(async () => {
+    const res = await push(PICKUP_ORDER("pickup-deposit"));
+    eq(res.status, 200, "status");
+    eq(pushes[0].Amount, 650, "half of 1,300 to Daraja");
+    const body = await res.json();
+    eq([body.total, body.deposit, body.balance], [1300, 650, 650], "total, deposit, balance in the response");
+    const stored = await record();
+    eq([stored.mode, stored.plan, stored.amount, stored.amountPaid, stored.balanceDue, stored.till], ["pickup", "deposit", 650, 0, 650, TILL], "the record");
+    eq(stored.delivery.fee, 0, "pickup fee is 0");
+  });
+});
+
+await check("K8. the deposit rounds UP, never below KSh 1, never above the total: 1,399 -> 700 + 699; 10 -> 5 + 5; 1 -> 1 + 0", async () => {
+  await withTill(async () => {
+    for (const [slug, total, deposit, balance] of [["tee-1399", 1399, 700, 699], ["ten-bob", 10, 5, 5], ["one-bob", 1, 1, 0]]) {
+      resetAll();
+      const res = await push(PICKUP_ORDER("pickup-deposit", { items: [{ slug, qty: 1 }] }));
+      eq(res.status, 200, `${slug} status`);
+      eq(pushes[0].Amount, deposit, `${slug} pushed`);
+      const stored = await record();
+      eq([stored.amount, stored.balanceDue, stored.amount + stored.balanceDue], [deposit, balance, total], `${slug} deposit + balance = total`);
+    }
+  });
+});
+
+await check("K9. a promo applies to the total BEFORE the deposit is halved, and no discount amount reaches a browser", async () => {
+  await withTill(async () => {
+    await seedPromo("ALEX10");
+    const res = await push(PICKUP_ORDER("pickup-deposit", { items: [{ slug: "tee-1200", qty: 1 }], promo: "ALEX10" }));
+    eq(res.status, 200, "status");
+    /* 1,200 less 10 percent is 1,080; half of that is 540 */
+    eq(pushes[0].Amount, 540, "half of the discounted total");
+    const stored = await record();
+    eq([stored.itemsSubtotal, stored.discountKsh, stored.amount, stored.balanceDue], [1200, 120, 540, 540], "the record");
+    const body = JSON.stringify(await res.json());
+    lacks(body, "120", "the discount");
+    resetAll();
+    await seedPromo("ALEX10");
+    await push(PICKUP_ORDER("pickup-deposit", { items: [{ slug: "tee-1399", qty: 1 }], promo: "ALEX10" }));
+    const odd = await record();
+    const total = odd.itemsSubtotal - odd.discountKsh;
+    eq([odd.amount, odd.balanceDue], [Math.ceil(total / 2), total - Math.ceil(total / 2)], "an odd discounted total halves up");
+  });
+});
+
+await check("K10. the refusals are unchanged on a pickup order: a bad promo is the one identical error, a sold-out line is refused", async () => {
+  await withTill(async () => {
+    const res = await push(PICKUP_ORDER("pickup-deposit", { items: [{ slug: "tee-1200", qty: 1 }], promo: "NOSUCH" }));
+    eq(res.status, 400, "status");
+    const body = await res.json();
+    eq(body.field, "promo", "field");
+    has(body.message, "That promo code is not valid or has ended", "the one error");
+    has(body.message, "Nothing has been charged", "what did not happen");
+    eq(pushes.length, 0, "nothing was pushed");
+    const out = await push(PICKUP_ORDER("pickup-full", { items: [{ slug: "faith-hoodie", qty: 1 }] }));
+    eq(out.status, 409, "a sold-out line is refused for pickup too");
+  });
+});
+
+await check("K11. a deposit order is marked paid only by the callback, for the DEPOSIT: the whole total is refused as a mismatch", async () => {
+  await withTill(async () => {
+    const ref = (await (await push(PICKUP_ORDER("pickup-deposit"))).json()).reference;
+    eq((await record()).status, "pending", "an accepted prompt is not a payment");
+    eq((await settleVia(1300)).status, 200, "the callback is acknowledged");
+    const flagged = await record();
+    eq(flagged.status, "mismatch", "the whole total is not the deposit");
+    eq(flagged.claimedAmount, 1300, "what was claimed");
+    eq(flagged.amountPaid, 0, "nothing arrived");
+    eq(soldKeys().length, 0, "no sale recorded");
+    eq((await statusOf(ref)).status, "mismatch", "and the status endpoint agrees");
+  });
+});
+
+await check("K12. a deposit callback with the right amount settles once: amountPaid is the deposit, the balance stays owing, replays change nothing", async () => {
+  await withTill(async () => {
+    const ref = (await (await push(PICKUP_ORDER("pickup-deposit"))).json()).reference;
+    await settleVia(650);
+    const paid = await record();
+    eq([paid.status, paid.amount, paid.amountPaid, paid.balanceDue], ["paid", 650, 650, 650], "status, amount, amountPaid, balanceDue");
+    const canonical = JSON.stringify(paid);
+    await settleVia(650);
+    await settleVia(1);
+    eq(JSON.stringify(await record()), canonical, "replays, even with another amount, change nothing");
+    eq((await kv.get(`ref:${ref}`, "json")).status, "paid", "the buyer's copy is paid too");
+  });
+});
+
+await check("K13. a deposit order writes its stock marker once, and its promo-use marker once, when the deposit is paid", async () => {
+  await withTill(async () => {
+    await seedPromo("ALEX10");
+    await push(PICKUP_ORDER("pickup-deposit", { items: [{ slug: "tee-1200", qty: 2 }], promo: "ALEX10" }));
+    eq(soldKeys().length, 0, "no sale before payment");
+    eq(markers("ALEX10").length, 0, "no promo use before payment");
+    await settleVia(1080);
+    eq(soldKeys("tee-1200").length, 1, "one sale marker");
+    eq(markers("ALEX10").length, 1, "one promo-use marker");
+    const once = [...soldKeys(), ...markers("ALEX10")];
+    await settleVia(1080);
+    eq([...soldKeys(), ...markers("ALEX10")], once, "a retried callback writes nothing new");
+  });
+});
+
+await check("K14. the status answer for a deposit order: the total, the deposit, the balance, the till and the address as RECORDED, and no delivery line", async () => {
+  await withTill(async () => {
+    const ref = (await (await push(PICKUP_ORDER("pickup-deposit"))).json()).reference;
+    await settleVia(650);
+    const answer = await statusOf(ref);
+    eq(answer.status, "paid", "status");
+    eq(answer.breakdown, {
+      pickup: PICKUP_ADDRESS,
+      subtotal: "KSh 1,300",
+      total: "KSh 1,300",
+      deposit: "KSh 650",
+      balance: "KSh 650",
+      till: TILL,
+    }, "breakdown");
+    /* the shop changes its till afterwards: an old order still says what its buyer was told */
+    globalThis.__site.pickup = { ...SITE_PICKUP, till: "999999" };
+    eq((await statusOf(ref)).breakdown.till, TILL, "the till on the record, not today's");
+  });
+});
+
+await check("K15. the status answer for a pickup order paid in full has the address and no delivery line, deposit or balance", async () => {
+  const ref = (await (await push(PICKUP_ORDER("pickup-full"))).json()).reference;
+  await settleVia(1300);
+  const answer = await statusOf(ref);
+  eq(answer.breakdown, { pickup: PICKUP_ADDRESS, subtotal: "KSh 1,300", total: "KSh 1,300" }, "breakdown");
+});
+
+await check("K16. an order record written BEFORE pickup (no mode, plan, amountPaid or balanceDue) still settles and reads as delivery, in full", async () => {
+  const ref = (await (await push(ORDER)).json()).reference;
+  for (const key of ["ws_CO_TEST_1", `ref:${ref}`]) {
+    const old = await kv.get(key, "json");
+    for (const field of ["mode", "plan", "amountPaid", "balanceDue"]) delete old[field];
+    await kv.put(key, JSON.stringify(old));
+  }
+  eq((await settleVia(1300)).status, 200, "the callback is acknowledged");
+  eq((await record()).status, "paid", "settled");
+  eq((await statusOf(ref)).breakdown, { fee: "Free", subtotal: "KSh 1,300", total: "KSh 1,300" }, "the same three lines it always had");
+  const amounts = await load("_amounts.js");
+  eq(amounts.planOf({ amount: 1300 }), { mode: "delivery", owing: false, balanceDue: 0, deposit: 1300, total: 1300, till: null, address: null }, "a bare old record reads as delivery, full");
+});
+
+await check("K17. the promo preview prices a pickup with no delivery fee, whatever county comes with it", async () => {
+  await seedPromo("ALEX10");
+  const body = (way) => ({ promo: "ALEX10", lines: basket("tee-1200", 1), county: "mombasa", ...(way ? { way } : {}) });
+  eq((await (await checkPromo(body())).json()).total, 1080 + 600, "delivery to Mombasa still adds its fee");
+  eq((await (await checkPromo(body("pickup-full"))).json()).total, 1080, "pickup adds none");
+  eq((await (await checkPromo(body("pickup-deposit"))).json()).total, 1080, "and the preview is the ORDER's total, not the deposit");
+  const nothing = await (await checkPromo({ promo: "ALEX10", lines: basket("tee-1200", 1), way: "pickup-full" })).json();
+  eq(nothing.total, 1080, "a pickup preview needs no county");
+});
+
 /* ---------- report ---------- */
 
 console.log("");

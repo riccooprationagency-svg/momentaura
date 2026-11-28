@@ -110,21 +110,70 @@ import { REACH } from "../../functions/api/_site.js";
           </p>
         </div>
 
-        <div class="track__state" data-status="paid" hidden>
+        <!--
+          THREE WORDINGS FOR "PAID", exactly one on screen. "Paid" or "confirmed" on
+          its own means the WHOLE total arrived, so an order that was only half paid
+          never reads that way: it reads "Deposit paid" with what is still owed. All
+          three carry data-status="paid", so the script reveals them together and CSS
+          (below) shows the one that fits, keyed on the rows the answer filled: a
+          Collect from row means a pickup, a Balance row means a deposit. An order
+          from before pickup fills neither and reads as it always did.
+
+          THE DATE is a DATE, never a duration, and its line is absent unless the
+          server sent one. It sends one only for a settled order where every line has
+          a real lead time — one null and the arrival is unknown, and the longest of
+          the known ones would be a guess wearing a date's clothes on the screen a
+          buyer opens to find out where their money went. A delivery order is told
+          when it arrives; a pickup order is told when it can be collected from, and
+          that is the same date: the lead time is one figure per product and the code
+          cannot split production from transit.
+        -->
+        <!-- THE DEFAULT, and the only wording a browser without :has() ever shows: it
+             claims neither a dispatch nor a collection, so it is true of every order.
+             The three wordings below carry data-needs-has and are off until the
+             @supports block in this file turns them on. -->
+        <div class="track__state track__v-neutral" data-status="paid" hidden>
+          <h2 class="track__state-heading">Payment confirmed</h2>
+          <p class="track__state-body">
+            The payment is confirmed and the order is being packed.
+          </p>
+        </div>
+
+        <div class="track__state track__v-delivery" data-needs-has data-status="paid" hidden>
           <h2 class="track__state-heading">Payment confirmed</h2>
           <p class="track__state-body">
             The payment is confirmed and the order is being packed. It is dispatched from
             Nairobi.
           </p>
-          <!--
-            A DATE, never a duration, and the element is absent unless the server
-            sent one. It sends one only for a settled order where every line has
-            a real lead time — one null and the arrival is unknown, and the
-            longest of the known ones would be a guess wearing a date's clothes
-            on the screen a buyer opens to find out where their money went.
-          -->
-          <p class="track__date" data-track-date hidden>
-            Arriving by <span data-track-date-value></span>.
+          <p class="track__date" hidden>
+            Arriving by <span data-fill="arrives"></span>.
+          </p>
+        </div>
+
+        <div class="track__state track__v-pickup" data-needs-has data-status="paid" hidden>
+          <h2 class="track__state-heading">Payment confirmed</h2>
+          <p class="track__state-body">
+            The payment is confirmed and the order is being packed for collection. Collection
+            time is confirmed by phone or WhatsApp.
+          </p>
+          <p class="track__date" hidden>
+            Ready for collection from <span data-fill="ready"></span>.
+          </p>
+        </div>
+
+        <div class="track__state track__v-deposit" data-needs-has data-status="paid" hidden>
+          <h2 class="track__state-heading">Deposit paid</h2>
+          <p class="track__state-body">
+            The deposit is confirmed and the order is being packed for collection. Collection
+            time is confirmed by phone or WhatsApp.
+          </p>
+          <!-- Archivo prose, the figures in mono: the balance amount, "to till number",
+               then the till number. fill() hides this line unless the answer carries both. -->
+          <p class="track__state-body">
+            Balance due at pickup: <span class="track__mono" data-fill="balance"></span> to till number <span class="track__mono" data-fill="till"></span>
+          </p>
+          <p class="track__date" hidden>
+            Ready for collection from <span data-fill="ready"></span>.
           </p>
         </div>
 
@@ -221,9 +270,27 @@ import { REACH } from "../../functions/api/_site.js";
           <span class="track__total-label">Delivery</span>
           <span class="track__total-value" data-fill="fee"></span>
         </p>
+        <!-- A pickup order's place, as it was recorded, in place of the county, area
+             and Delivery lines above, none of which the answer carries for one. Its
+             being visible is also what the CSS reads as "this is a pickup". -->
+        <p class="track__row track__m-pickup" data-needs-has hidden>
+          <span class="track__total-label">Collect from</span>
+          <span class="track__row-text" data-fill="pickup"></span>
+        </p>
         <p class="track__total">
           <span class="track__total-label">Total</span>
           <span class="track__total-value" data-fill="total"></span>
+        </p>
+        <!-- A deposit order's two halves, under the Total they add up to, labelled as
+             what they are. The first is what was asked for on the phone; the second is
+             owed at the till on collection. Shown only when the answer carries them. -->
+        <p class="track__row" hidden>
+          <span class="track__total-label">Deposit</span>
+          <span class="track__total-value" data-fill="deposit"></span>
+        </p>
+        <p class="track__row track__m-deposit" hidden>
+          <span class="track__total-label">Balance due at pickup</span>
+          <span class="track__total-value" data-fill="balance"></span>
         </p>
       </div>
 
@@ -340,6 +407,141 @@ import { REACH } from "../../functions/api/_site.js";
     font-size: var(--t-docket);
     letter-spacing: var(--tr-docket);
     color: var(--fg-muted);
+  }
+
+  .track__mono {
+    font-family: var(--font-mono);
+    letter-spacing: var(--tr-docket);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+
+  /* WHICH WORDING OF "PAID", and what a browser without :has() sees.
+   *
+   * Every wording that claims a dispatch, an arrival or a collection carries
+   * data-needs-has and is OFF by default, so a browser that cannot evaluate :has()
+   * shows the neutral block and nothing else: it never reads "dispatched" for a
+   * pickup, or a bare confirmation for half a payment. Inside @supports
+   * selector(:has(*)) the neutral block goes and the right wording comes on: a
+   * visible Collect from row means a pickup, a visible Balance row means a deposit.
+   * The hidden attribute still wins over all of this, so each wording also needs
+   * its status block to be the revealed one. verify.mjs V23 reads this block back. */
+  [data-needs-has] {
+    display: none;
+  }
+
+  @supports selector(:has(*)) {
+    .track__v-neutral {
+      display: none;
+    }
+
+    [data-needs-has] {
+      display: block;
+    }
+
+    /* A row keeps the layout it has everywhere else. */
+    .track__row[data-needs-has] {
+      display: flex;
+    }
+
+    .track__v-pickup,
+    .track__v-deposit {
+      display: none;
+    }
+
+    .track:has(.track__m-pickup:not([hidden])) .track__v-delivery {
+      display: none;
+    }
+
+    .track:has(.track__m-pickup:not([hidden])) .track__v-pickup {
+      display: block;
+    }
+
+    .track:has(.track__m-deposit:not([hidden])) .track__v-pickup {
+      display: none;
+    }
+
+    .track:has(.track__m-deposit:not([hidden])) .track__v-deposit {
+      display: block;
+    }
+  }
+
+  .track__sub {
+    font-size: var(--t-label);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-label);
+    color: var(--fg-muted);
+    margin-block-end: var(--s-8);
+  }
+
+  .track__ref {
+    font-family: var(--font-mono);
+    font-size: var(--t-heading);
+    line-height: var(--lh-display);
+    letter-spacing: var(--tr-docket);
+    margin-block-end: var(--s-28);
+  }
+
+  .track__state-heading {
+    font-size: var(--t-body-sm);
+    font-weight: var(--w-medium);
+    margin-block-end: var(--s-8);
+  }
+
+  .track__state {
+    margin-block-end: var(--s-40);
+  }
+
+  /* The not-found block sits outside the result panel, so it carries its own
+     rule above it rather than inheriting the panel's. */
+  .track__state--loose {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--s-40);
+  }
+
+  .track__help {
+    margin-block-start: var(--s-12);
+  }
+
+  .track__date {
+    font-family: var(--font-mono);
+    font-size: var(--t-docket);
+    letter-spacing: var(--tr-docket);
+    color: var(--fg-muted);
+  }
+
+  .track__mono {
+    font-family: var(--font-mono);
+    letter-spacing: var(--tr-docket);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+
+  /* WHICH WORDING OF "PAID". The pickup and deposit wordings are off by default and
+     a delivery order never sees them. A visible Collect from row (the answer filled
+     it) means a pickup, and a visible Balance row means a deposit. The hidden
+     attribute still wins over all of this, so each wording also needs the status
+     block to be the revealed one. A browser without :has() shows the delivery
+     wording and nothing else, which is what every order read before pickup. */
+  .track__v-pickup,
+  .track__v-deposit {
+    display: none;
+  }
+
+  .track:has(.track__m-pickup:not([hidden])) .track__v-delivery {
+    display: none;
+  }
+
+  .track:has(.track__m-pickup:not([hidden])) .track__v-pickup {
+    display: block;
+  }
+
+  .track:has(.track__m-deposit:not([hidden])) .track__v-pickup {
+    display: none;
+  }
+
+  .track:has(.track__m-deposit:not([hidden])) .track__v-deposit {
+    display: block;
   }
 
   .track__sub {

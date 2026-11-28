@@ -18,10 +18,10 @@
  */
 
 import { DarajaError, stkPush } from "../_daraja.js";
-import { MESSAGES, checkStock, readOrder, reference } from "../_order.js";
+import { MESSAGES, checkStock, depositFor, readOrder, reference } from "../_order.js";
 import { putPending, refKey } from "../_pending.js";
 import { discountFor, phoneKey, resolvePromo } from "../_promo.js";
-import { REACH, Reach } from "../_site.js";
+import { REACH, Reach, pickupTill } from "../_site.js";
 
 /* What happened to the money, as opposed to what was wrong with the request.
  *
@@ -133,6 +133,17 @@ export async function onRequest({ request, env }) {
   if (discount === null) return fail(400, PROMO_REFUSED, "promo");
   const total = order.subtotal - discount + order.delivery.fee;
 
+  /* THE DEPOSIT PLAN. What the phone is asked for is half the total, rounded up,
+     and THAT is what is stored as `amount`: the callback's amount check and
+     settle() compare against `amount` and need no knowledge of plans, so a
+     deposit is a payment like any other to the one path that marks it paid. The
+     rest is `balanceDue`, owed at the till on collection and never pushed. The
+     promo discount is already inside `total`, so it applies before the halving.
+     Plan, mode and till are all the server's: the request named a `way` and
+     nothing else, and readOrder() turned it into these. */
+  const pay = order.plan === "deposit" ? depositFor(total) : total;
+  const balanceDue = total - pay;
+
   const ref = reference();
 
   /* ---------- the record goes down before the push goes out ----------
@@ -193,13 +204,28 @@ export async function onRequest({ request, env }) {
     itemsSubtotal: order.subtotal,
     /* Where it is going. `label` is the county as it read when the order was
        placed; `county` is the key it was priced by. The landmark is for the
-       rider and is never returned to the browser. */
+       rider and is never returned to the browser. A pickup order carries
+       { pickup: true, label: "Pickup", address, fee: 0 } instead, the address
+       being site.json's and never the request's. */
     delivery: order.delivery,
-    /* WHAT WE COMPUTED: subtotal - discount + delivery fee, whole KSh. This is
-       the total, the figure the push asks for, and the one the callback's amount
-       is checked against. Named `amount` rather than `total` because settle()
-       and every record already in KV carry it under that name. */
-    amount: total,
+    /* WHAT WE COMPUTED, WHAT THE PHONE IS ASKED FOR, whole KSh: for a full
+       payment subtotal - discount + delivery fee, for a deposit half of that
+       rounded up. It is the figure the callback's amount is checked against.
+       Named `amount` rather than `total` because settle() and every record
+       already in KV carry it under that name; the order's total is amount +
+       balanceDue. */
+    amount: pay,
+    /* How the order is received and paid for. Records written before pickup
+       carry none of these four and read as delivery, full, nothing owed: see
+       planOf() in _amounts.js. `amountPaid` is what has actually arrived, so it
+       starts at 0 and only settle() moves it. `till` is written for a deposit
+       order so the instruction a buyer was given is the one on the record, even
+       if the shop changes its till later. */
+    mode: order.mode,
+    plan: order.plan,
+    amountPaid: 0,
+    balanceDue,
+    ...(order.plan === "deposit" ? { till: pickupTill() } : {}),
     msisdn: order.msisdn,
     name: order.name,
     email: order.email,
@@ -222,7 +248,7 @@ export async function onRequest({ request, env }) {
   try {
     pushed = await stkPush({
       env,
-      amount: total,
+      amount: pay,
       msisdn: order.msisdn,
       reference: ref,
       description: `MomentAura ${ref}`,
@@ -289,5 +315,6 @@ export async function onRequest({ request, env }) {
     reference: ref,
     checkoutRequestId: pushed.checkoutRequestId,
     total,
+    ...(order.plan === "deposit" ? { deposit: pay, balance: balanceDue } : {}),
   });
 }
