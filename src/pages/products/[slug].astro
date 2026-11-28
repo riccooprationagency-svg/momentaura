@@ -108,11 +108,12 @@ const coloured = hasColours(product);
 // gallery and nothing to swap.
 const firstColour = colours[0]?.label ?? "";
 const swapping = colours.some((c) => (c.photos?.length ?? 0) > 0);
-// Which colour the pictures show, said once under the gallery. The first colour in
-// the array is the one the pictures show. Only a coloured product that has pictures,
-// and only while no colour has pictures of its own: once one does, the gallery
-// swaps and the line would be wrong. It is not the render caption CLAUDE.md
-// removed: it names a colour, not what kind of picture it is.
+// Which colour the pictures show, said once under the Colour radios. The first colour
+// in the array is the one the pictures show. Only a coloured product that has
+// pictures, and only while no colour has pictures of its own: once one does, the
+// gallery swaps and the line would be wrong. Prose, so Archivo, via .detail__shown in
+// the muted-prose rule. It names a colour and nothing else; CLAUDE.md records that
+// it is not the render caption removed on 19 November.
 const shownColour =
   coloured && product.photos.length > 0 && !(product.colours ?? []).some((c) => (c.photos?.length ?? 0) > 0)
     ? (product.colours ?? [])[0].label
@@ -178,7 +179,6 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
             <Gallery product={product} detail />
           )
         }
-        {shownColour && <p class="detail__shown">{shownVerb} in {shownColour}.</p>}
       </div>
 
       <div class="detail__body">
@@ -223,6 +223,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
                   </label>
                 ))}
               </fieldset>
+              {shownColour && <p class="detail__shown">{shownVerb} in {shownColour}.</p>}
               {
                 sizesOn.length > 0 && (
                   <Field name="size" label="Size" select required>
@@ -474,11 +475,6 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
   .detail__ask {
     color: var(--fg-muted);
     max-width: var(--measure);
-  }
-
-  /* Prose, so Archivo and not mono: a sentence is not a data field. */
-  .detail__shown {
-    margin-block-start: var(--s-12);
   }
 
   /* A standalone action, so a full thumb-sized target like the category link. */
