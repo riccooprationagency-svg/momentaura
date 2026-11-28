@@ -60,10 +60,7 @@ const keyOf = (slug: string, colour?: string, size?: string): string => (colour 
  * is the convenience layer, and a convenience that blocks a real order because a
  * data attribute went missing has done more damage than the refusal it exists to
  * prevent. Failing open is correct here precisely because the server does not. */
-const ceiling = (stock: string | undefined): number => {
-  const figure = Number(stock);
-  return stock && Number.isFinite(figure) ? Math.min(MAX_QTY, figure) : MAX_QTY;
-};
+const ceiling = (stock?: string): number => (stock && !isNaN(+stock) ? Math.min(MAX_QTY, +stock) : MAX_QTY);
 
 const units = (order: Order): number =>
   Object.values(order).reduce((total, qty) => total + qty, 0);
@@ -292,9 +289,11 @@ const toOrder = (items: Item[] | undefined): Order => {
     if (typeof item.slug !== "string" || !Number.isInteger(item.qty)) continue;
     const key = keyOf(item.slug, item.colour, item.size);
     out[key] = item.qty;
-    /* A product that has left the catalogue has one row, keyed by its slug, and
-       no colours to tell its lines apart: it takes the sum. */
-    if (key !== item.slug) out[item.slug] = (out[item.slug] ?? 0) + item.qty;
+    /* A coloured line with NO row of its own (a product that has left the
+       catalogue has one row, keyed by its slug, and no colours) takes the sum. A
+       line that has its row is drawn there and nowhere else, so it is never also
+       added into the plain-slug row. */
+    if (key !== item.slug && !lines.some((line) => line.dataset.key === key)) out[item.slug] = (out[item.slug] ?? 0) + item.qty;
   }
   return out;
 };
@@ -322,7 +321,7 @@ function paintLines(quantities: Order): HTMLElement[] {
     line.hidden = !qty;
     if (!qty) continue;
 
-    const sum = Number(line.dataset.price) * qty;
+    const sum = +line.dataset.price! * qty;
     total += sum;
     text("[data-qty]", `${qty}`, line);
     text("[data-line-total]", money(sum), line);
