@@ -2788,10 +2788,24 @@ await check("V10. a colour switched off AFTER an order was placed: the placed or
     const mod = await loadProducts({ photos: [colourPhoto], photoKind: "render", colours: [{ label: "Black", available: false }, { label: "White" }], sizes: [{ label: "M", chestCm: null, lengthCm: null }, { label: "XL", chestCm: null, lengthCm: null, available: false }] });
     const p = mod.products[0];
     eq(mod.variantsOf(p).map((v) => v.key), ["guard-tee|White|M"], "the live pages offer only what is on");
-    eq(mod.historicVariantsOf(p).map((v) => v.key).sort(), ["guard-tee|Black|M", "guard-tee|Black|XL", "guard-tee|White|M", "guard-tee|White|XL"], "the order screens carry every option, off or on");
+    eq(mod.historicVariantsOf(p).map((v) => v.key).sort(), ["guard-tee", "guard-tee|Black|M", "guard-tee|Black|XL", "guard-tee|White|M", "guard-tee|White|XL"], "the order screens carry every option, off or on, and the plain-slug row");
+    eq(mod.variantsOf(p).some((v) => v.key === "guard-tee"), false, "but the live pages never offer the plain-slug row");
   } finally {
     entry.colours.find((c) => c.label === "Black").available = true;
   }
+});
+
+await check("V12. an order stored BEFORE a product gained colours, as {slug, qty, size}, still has a row to appear on", async () => {
+  const mod = await loadProducts({ colours: [{ label: "Black" }], sizes: [{ label: "M", chestCm: null, lengthCm: null }, { label: "L", chestCm: null, lengthCm: null }] });
+  const p = mod.products[0];
+  /* The cart keys a line with no colour by its slug alone (keyOf in cart.ts), whatever size it carries. */
+  const stored = { slug: "guard-tee", qty: 1, size: "M" };
+  const key = stored.colour ? [stored.slug, stored.colour, stored.size].join("|") : stored.slug;
+  eq(mod.historicVariantsOf(p).some((v) => v.key === key), true, "a row exists for the old line");
+  eq(mod.variantsOf(p).some((v) => v.key === key), false, "and it is not offered to a new buyer");
+  /* A product with no colours is unchanged: one plain row, not two. */
+  const plain = await loadProducts({});
+  eq(plain.historicVariantsOf(plain.products[0]).map((v) => v.key), ["guard-tee"], "no colours: the plain row once");
 });
 
 await check("V11. a required option with nothing available disables ordering, with a reason: every colour off, or every size off", async () => {

@@ -322,6 +322,22 @@ await check("A PAID ORDER WHOSE LINE NAMES A RETIRED SLUG IS STILL FOUND, WITH I
   eq("dispatchDate" in body, false, "no date promised for a line with no lead time on file");
 });
 
+await check("AN ORDER PLACED BEFORE THE PRODUCT GAINED COLOURS IS STILL FOUND, AS {slug, qty, size}", async () => {
+  await store({
+    items: [{ slug: "colour-tee", qty: 1, size: "M" }],
+    status: "paid",
+    settledAt: Date.UTC(2026, 8, 2),
+    subtotal: 1000,
+    delivery: { county: "nairobi-cbd", label: "Nairobi CBD", area: "Kilimani", landmark: "Blue gate", fee: 0 },
+    amount: 1000,
+  });
+  const res = await ask(GOOD);
+  eq(res.status, 200, "found");
+  const body = await res.json();
+  eq(body.items, [{ slug: "colour-tee", qty: 1, size: "M" }], "the line as recorded, with no colour invented for it");
+  eq(body.breakdown.total, "KSh 1,000", "amount as recorded");
+});
+
 await check("AN ORDER FOR A COLOUR SWITCHED OFF SINCE IS STILL FOUND, WITH ITS COLOUR AND SIZE, AND NO NAME OR UNIT PRICE LEAKS", async () => {
   await store({
     items: [{ slug: "colour-tee", qty: 2, colour: "Black", size: "M", name: "Colour tee", unitPrice: 1000 }],

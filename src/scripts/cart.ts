@@ -386,7 +386,7 @@ function paintOrder(): void {
   if (blockedNote) blockedNote.hidden = blocked === null;
   if (blocked !== null) {
     /* The sentence after the name is the page's: data-text on the note. */
-    say(blockedNote, blocked + blockedNote!.dataset.text);
+    say(blockedNote, blocked + blockedNote?.dataset.text);
   }
 
   if (checkout) {

@@ -437,8 +437,14 @@ export const variantsOf = (product: Product): Variant[] =>
  * withdraws one. Switch an option off; do not delete it from products.json while
  * an order for it can still be looked up, because a deleted option has no row.
  */
-export const historicVariantsOf = (product: Product): Variant[] =>
-  variantsFrom(product, product.colours ?? [], product.sizes);
+export const historicVariantsOf = (product: Product): Variant[] => [
+  /* THE PLAIN-SLUG ROW as well, for a product that has colours. An order placed
+     before the product gained colours is stored as {slug, qty, size?}, with no
+     colour, and the cart keys such a line by its slug alone. Without this row it
+     would have nothing to appear on. */
+  ...(hasColours(product) ? [{ key: product.slug, colour: null, size: null, label: "" }] : []),
+  ...variantsFrom(product, product.colours ?? [], product.sizes),
+];
 
 /**
  * Why a product cannot be ordered although it is in stock, or null. A colour
