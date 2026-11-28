@@ -108,6 +108,17 @@ const coloured = hasColours(product);
 // gallery and nothing to swap.
 const firstColour = colours[0]?.label ?? "";
 const swapping = colours.some((c) => (c.photos?.length ?? 0) > 0);
+// Which colour the pictures show, said once under the Colour radios. The first colour
+// in the array is the one the pictures show. Only a coloured product that has
+// pictures, and only while no colour has pictures of its own: once one does, the
+// gallery swaps and the line would be wrong. Prose, so Archivo, via .detail__shown in
+// the muted-prose rule. It names a colour and nothing else; CLAUDE.md records that
+// it is not the render caption removed on 19 November.
+const shownColour =
+  coloured && product.photos.length > 0 && !(product.colours ?? []).some((c) => (c.photos?.length ?? 0) > 0)
+    ? (product.colours ?? [])[0].label
+    : null;
+const shownVerb = product.photoKind === "photograph" ? "Photographed" : "Shown";
 // In stock but nothing the buyer can choose (every colour or every size switched
 // off): ordering is disabled, with the reason in a line.
 const noChoice = soldOut ? null : noChoiceReason(product);
@@ -212,6 +223,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
                   </label>
                 ))}
               </fieldset>
+              {shownColour && <p class="detail__shown">{shownVerb} in {shownColour}.</p>}
               {
                 sizesOn.length > 0 && (
                   <Field name="size" label="Size" select required>
@@ -459,6 +471,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
   .detail__closed,
   .detail__sizes,
   .detail__added,
+  .detail__shown,
   .detail__ask {
     color: var(--fg-muted);
     max-width: var(--measure);

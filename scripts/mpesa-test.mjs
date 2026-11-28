@@ -2652,7 +2652,7 @@ await check("C1. products.ts accepts colours from options.json, with availabilit
   await loadProducts({
     photos: [colourPhoto],
     photoKind: "render",
-    colours: [{ label: "Black", available: true }, { label: "Gray", available: false, photos: [colourPhoto] }],
+    colours: [{ label: "Black", available: true }, { label: "Grey", available: false, photos: [colourPhoto] }],
     sizes: [{ label: "XXL", chestCm: null, lengthCm: null, available: false }],
   });
 });
