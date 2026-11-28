@@ -324,17 +324,18 @@ const socialHref = (network: keyof typeof SOCIAL, value: string): string => {
 };
 
 /* Validated once, at module load, whether or not a page asks for them. */
-const SOCIAL_LINKS: { label: string; href: string }[] = (Object.keys(SOCIAL) as (keyof typeof SOCIAL)[]).flatMap(
+const SOCIAL_LINKS: { network: keyof typeof SOCIAL; label: string; href: string }[] = (Object.keys(SOCIAL) as (keyof typeof SOCIAL)[]).flatMap(
   (network) => {
     const value = site.social?.[network] ?? null;
     if (value === null) return [];
     if (!known(value)) throw new Error(`site.json social.${network}: use null, not an empty value`);
-    return [{ label: SOCIAL[network].label, href: socialHref(network, String(value)) }];
+    return [{ network, label: SOCIAL[network].label, href: socialHref(network, String(value)) }];
   }
 );
 
 /** The shop's Facebook and Instagram pages that are set, in that order. Empty when neither is. */
-export const socialLinks = (): { label: string; href: string }[] => SOCIAL_LINKS.map((link) => ({ ...link }));
+export const socialLinks = (): { network: keyof typeof SOCIAL; label: string; href: string }[] =>
+  SOCIAL_LINKS.map((link) => ({ ...link }));
 
 /** A fee as a buyer reads it. 0 is "Free", never "KSh 0", in a table or a label. */
 export const feeText = (cost: number): string => (cost === 0 ? "Free" : `KSh ${cost.toLocaleString("en-KE")}`);

@@ -109,6 +109,10 @@
      target on apparel sites. */
   --tap-target: 44px;
 
+  /* A platform glyph beside a footer link's text. In em so it follows the link's
+     own type size; used only by SocialLink.astro. */
+  --icon-size: 1.25em;
+
   /* Line length for any block of running text — the 26px prose voice and the
      17px UI copy alike. Longer lines lose the reader on a phone.
 
