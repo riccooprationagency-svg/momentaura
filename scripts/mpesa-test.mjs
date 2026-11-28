@@ -2843,9 +2843,8 @@ await check("T1. THE TEST SHIRT IS KSh 10 AT THE SERVER: one shirt to Nairobi CB
   eq((await record()).items[0].unitPrice, 10, "unit price recorded");
 });
 
-// TEMPORARY: the shipped test shirt is at stock 1 for one live order. The revert PR restores stock 0 and this line together.
 await check("T2. the shipped test shirt is a test product at stock 0, in t-shirts: it cannot be ordered until the owner confirms it", async () => {
-  eq(TEST_TEE.stock, 1, "shipped stock");
+  eq(TEST_TEE.stock, 0, "shipped stock");
   eq(TEST_TEE.price, 10, "shipped price");
   eq(TEST_TEE.category, "t-shirts", "category");
   eq(TEST_TEE.test, true, "flagged as a test product");
