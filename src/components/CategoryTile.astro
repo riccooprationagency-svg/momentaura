@@ -57,9 +57,12 @@ const system = product ? systemFor(product) : "light";
     display: flex;
     align-items: center;
     min-height: var(--tap-target);
-    font-family: var(--font-mono);
-    font-size: var(--t-docket);
-    letter-spacing: var(--tr-docket);
+    /* A tile label is navigation, not a fact, so it is Archivo in the uppercase
+       label style the nav links use. Mono is for data (CLAUDE.md, Fonts). */
+    font-family: var(--font-sans);
+    font-size: var(--t-label);
+    font-weight: var(--w-medium);
+    letter-spacing: var(--tr-label);
     text-transform: uppercase;
   }
 
