@@ -275,6 +275,23 @@ const sourceFiles = walk(SRC).filter((f) => f !== TOKENS);
  *
  * Comments are stripped first, including // line comments — a comment recording
  * that --s-56 is 56px is not a magic value.
+ *
+ * SVG PATH DATA IS EXEMPT, AND ONLY THE d ATTRIBUTE OF A <path>. Added with
+ * SocialLink.astro, which inlines three platform glyphs. A path's d is geometry in
+ * the SVG's own unitless coordinate space, and its commands are single letters:
+ * "c0-6.627-5.373-12-12-12s-12" is a curve, a number and an "s" for a smooth
+ * curve, which UNIT reads as twelve seconds. That is a language collision, the same
+ * kind as the media preludes above, not a discipline failure. There is no
+ * way to write that data with a token, and a glyph is copied from its source
+ * unmodified, so rewording it to dodge the match would mean editing the artwork.
+ *
+ * WHAT THE EXEMPTION COSTS. A path's d can no longer be checked for a raw
+ * dimension, and nothing is lost by that: no CSS length is ever written there. It
+ * is the d value alone, matched on <path>, so a style, a width or a class
+ * beside it on the same element or the same line is still checked, and so is every
+ * other attribute and every stylesheet. The self-test below fails if the carve-out
+ * ever starts hiding one of those. The icon's SIZE is not exempt: it is the
+ * --icon-size token in tokens.css, which is the only place a size may be written.
  */
 
 {
@@ -298,6 +315,10 @@ const sourceFiles = walk(SRC).filter((f) => f !== TOKENS);
   const UNIT =
     /-?\d*\.?\d+(px|rem|em|ex|ch|%|vw|vh|dvh|svh|lvh|vmin|vmax|pt|pc|cm|mm|in|deg|rad|turn|ms|s|fr)(?![\w%])/gi;
 
+  // The d value of a <path>, and nothing else: the tag, the attribute name and its
+  // quotes stay, so the rest of the element is still matched. See the comment above.
+  const PATH_DATA = /(<path\b[^>]*?\sd=)(["'])(?:(?!\2).)*\2/g;
+
   let hits = 0;
   for (const file of sourceFiles.filter((f) => !f.endsWith("dev-guards.css"))) {
     stripAllComments(readFileSync(file, "utf8"))
@@ -309,7 +330,8 @@ const sourceFiles = walk(SRC).filter((f) => f !== TOKENS);
         // beside them is still checked.
         const line = rawLine
           .replace(/@media[^{]*\{?/g, "")
-          .replace(/(["'`])(?:(?!\1)[^\\])*\((?:min|max)-width:(?:(?!\1)[^\\])*\1/g, "");
+          .replace(/(["'`])(?:(?!\1)[^\\])*\((?:min|max)-width:(?:(?!\1)[^\\])*\1/g, "")
+          .replace(PATH_DATA, "$1$2$2");
         for (const m of line.matchAll(UNIT)) {
           if (ALLOWED.has(m[0].toLowerCase())) continue;
           hits++;
@@ -318,6 +340,23 @@ const sourceFiles = walk(SRC).filter((f) => f !== TOKENS);
       });
   }
   console.log(`  V2  raw dimensions    ${hits === 0 ? "none outside tokens.css" : `${hits} found`}`);
+
+  /* Self-test. A carve-out that has never been seen to leave a real dimension
+     caught is a hole with a comment on it. */
+  const flagged = (s) =>
+    [...s.replace(PATH_DATA, "$1$2$2").matchAll(UNIT)].filter((m) => !ALLOWED.has(m[0].toLowerCase())).length;
+  const probes = [
+    ['<path d="M0-12s-12 5.3c0-6.6-5.4-12-12-12" />', 0, "path commands are not seconds"],
+    ['<path d="M0-12s-12 5.3" style="width: 3px" />', 1, "a width beside the path is still caught"],
+    ['<path d="M0 0" /><i style="transition: 3s"></i>', 1, "a time outside the path is still caught"],
+    ['<rect d="M0-12s-12 5.3" />', 1, "only a <path> is exempt"],
+  ];
+  let behaving = 0;
+  for (const [html, want, why] of probes) {
+    if (flagged(html) === want) behaving++;
+    else fail("V2", `self-test: ${why} — expected ${want} hit(s), got ${flagged(html)}`);
+  }
+  console.log(`  V2  path-data self-test ${behaving}/${probes.length} fixtures behave`);
 }
 
 /* ---------- V3 — accent containment ----------
