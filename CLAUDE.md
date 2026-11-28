@@ -451,6 +451,7 @@ Test on a real phone on mobile data before every deploy. Not on wifi.
 
 - No licensed characters, no third-party trademarks, in imagery or copy. Ever
 - Naming a service in plain text to say where a link goes or how a payment is made (M-Pesa, WhatsApp, Facebook, Instagram) is allowed. Logos, wordmarks, icons and branded products are not.
+- Exception, decided by Ric, 28 Nov 2026: the footer's three links to MomentAura's own profiles (Facebook, Instagram, WhatsApp) may carry a single-colour inline SVG glyph of that platform beside the visible text label. Single colour only, set by currentColor. No gradient, no brand colour, no raster image. Footer only. Every other use of a third-party logo, wordmark or icon stays banned.
 - Footer and contact-page links to the shop's own WhatsApp, Facebook and Instagram profiles may carry that platform's own mark, unmodified, drawn in `currentColor`, beside the visible text label, inside a 44px touch target. No brand colours, no other third-party mark anywhere, no mark used decoratively. This is the only exception to the logo ban. An icon that is a labelled link is functional; the "decorative icons" ban is about the other kind.
 - Privacy policy and a working marketing opt-out ship with the first deploy
 - Never state a stock figure, capacity, date or lead time that is not true
