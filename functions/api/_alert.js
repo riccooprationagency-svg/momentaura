@@ -23,8 +23,20 @@
  *   cannot be exceeded.
  *
  * ENVIRONMENT:
- *   Alerts fire only in the production environment. Preview deployments must
- *   not alert.
+ *   Alerts fire only when ALERT_ENVIRONMENT is exactly "production", a variable
+ *   set by hand on the production environment in Cloudflare and nowhere else.
+ *   Preview deployments have no such variable and do not alert.
+ *
+ *   It is an explicit opt-in rather than something read off the platform. The
+ *   CF_PAGES_* variables are BUILD-TIME variables: Pages sets them while it builds
+ *   the site, not in the Functions' runtime env, so a check on them here compares
+ *   against values that are not there and quietly falls through to whatever the
+ *   next line says. A variable the operator sets on production is the only thing
+ *   this trusts, and the failure direction is the safe one: forget to set it and
+ *   no alert is sent, which is visible, where a guess could alert from a preview.
+ *
+ *   DEPLOY STEP: set ALERT_ENVIRONMENT=production in the production environment
+ *   (Pages > Settings > Variables and Secrets) before alerts are expected.
  */
 
 import { imageFor, nameForSlug } from "./_order.js";
@@ -105,15 +117,8 @@ export function formatAlertMessage(record) {
 }
 
 export function isProduction(env) {
-  /* Cloudflare Pages sets CF_PAGES_ENVIRONMENT to 'production' on production deployments
-   * and 'preview' on preview deployments. CF_PAGES_BRANCH is also 'main' for production. */
-  if (env.CF_PAGES_ENVIRONMENT) {
-    return env.CF_PAGES_ENVIRONMENT === "production";
-  }
-  if (env.CF_PAGES_BRANCH) {
-    return env.CF_PAGES_BRANCH === "main";
-  }
-  return env.ENVIRONMENT === "production" || env.ALERT_ENVIRONMENT === "production";
+  /* Exactly "production", set by the operator. See ENVIRONMENT in the header. */
+  return env.ALERT_ENVIRONMENT === "production";
 }
 
 async function sendTelegram(env, reference, text) {

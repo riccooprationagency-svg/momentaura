@@ -70,7 +70,7 @@ const { onRequest: adminOrders, _resetJwksCache, _resetBackfillCache, ensurePaid
 const { settle, putPending, refKey, paidIndexKey } = await import(
   pathToFileURL(join(scratch, "api", "_pending.js")).href
 );
-const { formatAlertMessage, sendAlerts } = await import(
+const { formatAlertMessage, sendAlerts, isProduction } = await import(
   pathToFileURL(join(scratch, "api", "_alert.js")).href
 );
 
@@ -868,7 +868,7 @@ console.log("\n  Order listing tests\n");
 console.log("\n  Order alert tests (Telegram & Resend email)\n");
 
 const ALERT_ENV = {
-  ENVIRONMENT: "production",
+  ALERT_ENVIRONMENT: "production",
   TELEGRAM_BOT_TOKEN: "fake-telegram-bot-token-xyz",
   TELEGRAM_CHAT_ID: "fake-chat-id-12345",
   ALERT_EMAIL_API_KEY: "fake-resend-api-key-abc",
@@ -1043,7 +1043,7 @@ const ALERT_ENV = {
   const testKv = createMockKv();
   const testEnv = {
     ORDERS: testKv,
-    ENVIRONMENT: "production",
+    ALERT_ENVIRONMENT: "production",
     // All alert secrets absent
   };
 
@@ -1091,11 +1091,13 @@ const ALERT_ENV = {
   emailCalls = [];
 
   const testKv = createMockKv();
+  /* A preview deployment: every secret present, but no ALERT_ENVIRONMENT. */
+  const { ALERT_ENVIRONMENT: _omit, ...secrets } = ALERT_ENV;
   const previewEnv = {
     ORDERS: testKv,
     CF_PAGES_ENVIRONMENT: "preview",
     CF_PAGES_BRANCH: "order-alerts",
-    ...ALERT_ENV,
+    ...secrets,
   };
 
   const checkoutId = "ws_TEST_ALERT_4";
@@ -1127,6 +1129,30 @@ const ALERT_ENV = {
 
   eq(telegramCalls.length, 0, "preview deployment sends NO Telegram alert");
   eq(emailCalls.length, 0, "preview deployment sends NO email alert");
+}
+
+/* 21b. isProduction trusts ONE explicit variable and nothing the platform might set */
+{
+  eq(isProduction({ ALERT_ENVIRONMENT: "production" }), true, "ALERT_ENVIRONMENT=production alerts");
+  eq(isProduction({}), false, "nothing set: no alert");
+  eq(isProduction({ ALERT_ENVIRONMENT: "preview" }), false, "ALERT_ENVIRONMENT=preview does not");
+  eq(isProduction({ ALERT_ENVIRONMENT: "Production" }), false, "exactly production, not a case-folded guess");
+  eq(isProduction({ CF_PAGES_ENVIRONMENT: "production" }), false, "CF_PAGES_ENVIRONMENT is a build-time variable and is not read");
+  eq(isProduction({ CF_PAGES_BRANCH: "main" }), false, "CF_PAGES_BRANCH is a build-time variable and is not read");
+  eq(isProduction({ ENVIRONMENT: "production" }), false, "the old ENVIRONMENT guess is not read");
+  eq(isProduction({ CF_PAGES_ENVIRONMENT: "preview", ALERT_ENVIRONMENT: "production" }), true, "the explicit variable wins over the platform's");
+
+  /* And end to end: a production-looking platform env with no explicit opt-in sends nothing. */
+  telegramCalls = [];
+  emailCalls = [];
+  const { ALERT_ENVIRONMENT: _omit2, ...secrets2 } = ALERT_ENV;
+  await sendAlerts({ CF_PAGES_ENVIRONMENT: "production", CF_PAGES_BRANCH: "main", ENVIRONMENT: "production", ...secrets2 }, {
+    reference: "MA-PLAT-5555",
+    amount: 100,
+    items: [{ slug: "crew-tee", qty: 1 }],
+    name: "Platform Buyer",
+  });
+  eq(telegramCalls.length + emailCalls.length, 0, "platform variables alone send nothing");
 }
 
 /* 22. Buyer name with markup is sent as plain text */
