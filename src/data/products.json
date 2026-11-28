@@ -69,7 +69,7 @@
   },
   {
     "slug": "tee-chest-logo",
-    "name": "Black t-shirt, MOMENTAURA chest logo",
+    "name": "T-shirt, MOMENTAURA chest logo",
     "category": "t-shirts",
     "audience": [
       "men",
@@ -263,7 +263,7 @@
   },
   {
     "slug": "tee-kwani-mi-hudo",
-    "name": "Black t-shirt, \"Kwani mi hudo\" back print",
+    "name": "T-shirt, \"Kwani mi hudo\" back print",
     "category": "t-shirts",
     "audience": [
       "men",
@@ -710,13 +710,6 @@
         "chestCm": null,
         "lengthCm": null
       }
-    ],
-    "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -849,13 +842,6 @@
         "chestCm": null,
         "lengthCm": null
       }
-    ],
-    "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -922,7 +908,7 @@
   },
   {
     "slug": "sweatshirt-chest-logo",
-    "name": "Black sweatshirt, MOMENTAURA chest logo",
+    "name": "Sweatshirt, MOMENTAURA chest logo",
     "category": "sweatshirts",
     "audience": [
       "men",
