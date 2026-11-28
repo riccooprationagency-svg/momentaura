@@ -20,6 +20,7 @@
  *   V16 every category is declared, and every category page has a product card
  *   V17 a product page's thumbnail strip switches with no script
  *   V18 every delivery region states an arrival time, and /checkout names them all
+ *   V21 a test product never reaches the sitemap or any listing, and is noindex and not in robots.txt
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -46,6 +47,12 @@ const TOKENS = join(SRC, "styles", "tokens.css");
 const SCANNED = new Set([".css", ".astro", ".js", ".mjs", ".ts", ".html", ".json"]);
 
 const failures = [];
+
+/* Products flagged `test: true` in products.json. Read here, at the top, because V13
+   and V21 both ask about them and a constant used before it is declared is a crash. */
+const TEST_SLUGS = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"))
+  .filter((p) => p.test === true)
+  .map((p) => p.slug);
 const notes = [];
 const fail = (check, msg) => failures.push(`${check}  ${msg}`);
 const rel = (p) => relative(ROOT, p).replace(/\\/g, "/");
@@ -1597,6 +1604,12 @@ if (existsSync(DIST)) {
         fail("V13", "robots.txt does not point at the sitemap");
       }
 
+      /* A test product is never invited to a crawler. V21 asks the same of every
+         listing; this is the sitemap half, where V13 already reads the file. */
+      for (const slug of TEST_SLUGS) {
+        if (locs.some((loc) => loc.endsWith(`/products/${slug}`))) fail("V13", `the sitemap names the test product  /products/${slug}`);
+      }
+
       const listed = new Set();
       for (const loc of locs) {
         if (!loc.startsWith(`${base}/`) && loc !== `${base}/`) {
@@ -1611,7 +1624,8 @@ if (existsSync(DIST)) {
       }
 
       for (const path of built) {
-        if (!closed.includes(path) && !listed.has(path)) {
+        const testPage = TEST_SLUGS.some((slug) => path === `/products/${slug}`);
+        if (!closed.includes(path) && !listed.has(path) && !testPage) {
           fail("V13", `built page is in no sitemap, so nothing will find it  ${path}`);
         }
       }
@@ -1639,8 +1653,17 @@ if (existsSync(DIST)) {
       if (closed.includes(self) && !noindex) {
         fail("V13", `robots.txt disallows ${self} but the page does not say noindex — a crawler that found the URL another way will index it`);
       }
-      if (!closed.includes(self) && noindex) {
+      /* A test product's page is the one deliberate exception, and it is the
+         opposite of the robots.txt rule for the order pages: it says noindex and is
+         NOT disallowed. A Disallow would publish the slug in a public file and stop
+         a crawler fetching the page, which is how it would never see the noindex. V21
+         requires the noindex. */
+      const testPage = TEST_SLUGS.some((slug) => self === `/products/${slug}`);
+      if (!closed.includes(self) && noindex && !testPage) {
         fail("V13", `${self} says noindex but robots.txt does not close it — one of the two is wrong`);
+      }
+      if (closed.includes(self) && testPage) {
+        fail("V13", `robots.txt disallows the test product ${self} — that publishes the slug and hides the noindex from crawlers`);
       }
     }
 
@@ -2487,6 +2510,79 @@ if (existsSync(RECEIVED)) {
     }
   }
   console.log(`  V20 retired products  ${RETIRED.length} slug(s), a hidden row on /track and /order-received, on no other page`);
+}
+
+/* ---------- V21 — a test product never reaches a listing or the sitemap ----------
+ *
+ * A product flagged `test: true` is built, because a direct link and an order must
+ * still work while it has stock, and it is OFFERED nowhere. The mechanism is one
+ * line (isListed in src/lib/products.ts) plus the sitemap filter and the noindex on
+ * its page. It is deliberately NOT in robots.txt. This gate is what stops any one of those
+ * quietly regressing, and it asks the built output rather than the source: a page
+ * that mentions the slug and is not one of the pages allowed to is a leak.
+ *
+ * ALLOWED to name it: its own page, and the four pages that carry one hidden row
+ * per orderable product (/order, /checkout, /order-received, /track) so that a
+ * line can be shown. Everything else, including the sitemap, the homepage, every
+ * category, audience and campaign page and every other product page (the related
+ * row), must not contain the slug at all.
+ *
+ * It has a self-test, as the other gates do: fixtures that must pass and fixtures
+ * that must fail BY NAME, so a gate that has stopped looking says so. */
+
+/** files: Map of dist-relative path to text. Returns the violations. */
+function testLeaks(files, slugs) {
+  const out = [];
+  for (const slug of slugs) {
+    const own = `dist/products/${slug}/index.html`;
+    const allowed = new Set([own, "dist/order/index.html", "dist/checkout/index.html", "dist/order-received/index.html", "dist/track/index.html"]);
+    for (const [path, text] of files) {
+      if (!allowed.has(path) && text.includes(slug)) out.push(`${path} names the test product "${slug}"`);
+    }
+  }
+  return out;
+}
+
+{
+  const cases = [
+    ["a clean tree", new Map([["dist/index.html", "<a href=/t-shirts>"], ["dist/sitemap.xml", "<loc>/products/crew-tee</loc>"], ["dist/order/index.html", 'data-slug="test-x"'], ["dist/products/test-x/index.html", "test-x"]]), null],
+    ["the sitemap", new Map([["dist/sitemap.xml", "<loc>/products/test-x</loc>"]]), "dist/sitemap.xml"],
+    ["a category page", new Map([["dist/t-shirts/index.html", '<a href="/products/test-x">']]), "dist/t-shirts/index.html"],
+    ["the homepage", new Map([["dist/index.html", "test-x"]]), "dist/index.html"],
+    ["another product page (the related row)", new Map([["dist/products/crew-tee/index.html", "/products/test-x"]]), "dist/products/crew-tee/index.html"],
+  ];
+  let ok = 0;
+  for (const [label, files, mustName] of cases) {
+    const found = testLeaks(files, ["test-x"]);
+    if (mustName === null) {
+      if (found.length === 0) ok++;
+      else fail("V21", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustName))) ok++;
+    else fail("V21", `self-test: ${label} should fail naming ${mustName}, got: ${found.join("; ") || "no violation"}`);
+  }
+  console.log(`  V21 test self-test    ${ok}/${cases.length} fixtures behave (1 passes, ${cases.length - 1} fail by name)`);
+}
+
+if (existsSync(DIST)) {
+  const files = new Map(
+    walkAll(DIST)
+      .filter((f) => /\.(html|xml|txt)$/.test(f) && !f.endsWith("robots.txt"))
+      .map((f) => [rel(f), readFileSync(f, "utf8")])
+  );
+  const found = testLeaks(files, TEST_SLUGS);
+  for (const message of found) fail("V21", message);
+
+  /* The page that is allowed to name it must say noindex. It must NOT be in
+     robots.txt: a Disallow publishes the slug in a public file and stops a crawler
+     reading the noindex, so the two together defeat each other. */
+  const robotsPath = join(DIST, "robots.txt");
+  const robots = existsSync(robotsPath) ? readFileSync(robotsPath, "utf8") : "";
+  for (const slug of TEST_SLUGS) {
+    const page = files.get(`dist/products/${slug}/index.html`) ?? "";
+    if (!/<meta\s[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(page)) fail("V21", `/products/${slug} does not say noindex`);
+    if (robots.includes(slug)) fail("V21", `robots.txt names the test product "${slug}" — that publishes it, and hides the noindex from crawlers`);
+  }
+  console.log(`  V21 test products     ${TEST_SLUGS.length} flagged, none in the sitemap or any listing, each noindex, and none named in robots.txt${found.length ? `, ${found.length} LEAK(S)` : ""}`);
 }
 
 /* ---------- report ---------- */

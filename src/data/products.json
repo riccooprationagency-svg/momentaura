@@ -604,6 +604,35 @@
     ]
   },
   {
+    "slug": "test-tshirt",
+    "sku": "MA-TEST-TSHIRT-10",
+    "test": true,
+    "name": "Test T-shirt",
+    "category": "t-shirts",
+    "audience": [],
+    "price": 10,
+    "material": null,
+    "fabricWeight": null,
+    "fit": null,
+    "printMethod": null,
+    "leadTimeDays": null,
+    "dispatch": "Nairobi",
+    "stock": 0,
+    "stockCountedAt": null,
+    "description": "A test product for checking checkout. It is not a garment for sale and ships nothing.",
+    "photos": [],
+    "sizes": [
+      { "label": "S", "chestCm": null, "lengthCm": null, "available": true },
+      { "label": "M", "chestCm": null, "lengthCm": null, "available": true },
+      { "label": "XL", "chestCm": null, "lengthCm": null, "available": true },
+      { "label": "XXL", "chestCm": null, "lengthCm": null, "available": true }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true }
+    ]
+  },
+  {
     "slug": "hoodie-m-chest-logo",
     "name": "The Origin: Core Hoodie",
     "category": "hoodies",

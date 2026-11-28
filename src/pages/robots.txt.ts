@@ -7,6 +7,11 @@
  * /order-received out of the sitemap does not stop a crawler that finds the URL
  * some other way, and that page is reached with an order reference in hand.
  *
+ * A TEST PRODUCT IS NOT LISTED HERE, ON PURPOSE. Its page says noindex and the
+ * sitemap omits it. A Disallow would publish its slug in this public file and stop
+ * a crawler fetching the page, so it would never read the noindex. V13 and V21 hold
+ * both halves.
+ *
  * Nothing else is blocked. A shop that hides most of itself from search is a
  * shop nobody arrives at.
  */
