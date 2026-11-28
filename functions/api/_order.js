@@ -41,6 +41,21 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const BY_SLUG = new Map(catalogue.map((p) => [p.slug, p]));
 
+export const nameForSlug = (slug) => BY_SLUG.get(slug)?.name ?? slug;
+
+/* The first picture an order line should be shown with: the chosen colour's own
+ * image set when it has one, the product's photographs otherwise. A path under
+ * /img/ or null, never a URL the request supplied. Used by the paid-order alert,
+ * so a product that has left the catalogue simply has no picture. */
+export function imageFor(slug, colour) {
+  const product = BY_SLUG.get(slug);
+  if (!product) return null;
+  const chosen = colour ? (product.colours ?? []).find((c) => c.label === colour) : undefined;
+  const photos = Array.isArray(chosen?.photos) && chosen.photos.length > 0 ? chosen.photos : product.photos;
+  const src = Array.isArray(photos) ? photos[0]?.src : undefined;
+  return typeof src === "string" && src.startsWith("/img/") ? src : null;
+}
+
 /* An option the shop has switched off stays in the data, so it can be switched
  * back on, and is refused here. Absent means available. */
 const live = (option) => option.available !== false;
