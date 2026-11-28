@@ -139,7 +139,7 @@ const meta = [product.name, price(product.price)].join(", ");
 const description = product.dispatch ? `${meta}. Dispatched from ${product.dispatch}.` : `${meta}.`;
 ---
 
-<Base title={`${product.name} — MomentAura`} description={description}>
+<Base title={`${product.name} — MomentAura`} description={description} index={product.test !== true}>
   <section class="detail" data-system={system}>
     <div
       class:list={[
@@ -180,6 +180,8 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
         }
 
         <h1 class="detail__name">{product.name}</h1>
+
+        {product.test && <p class="detail__test">Test product. Not for sale.</p>}
 
 
         <p class="detail__price">{price(product.price)}</p>
@@ -630,6 +632,15 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
       grid-template-columns: repeat(4, 1fr);
     }
   }
+  /* A label on a product that exists to test the shop. Data, so mono and muted:
+     never the accent, which means one thing only. */
+  .detail__test {
+    font-family: var(--font-mono);
+    font-size: var(--t-docket);
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
   /* Colour and size. Native radios and a native <select>: no script draws them. */
   .detail__options {
     display: grid;

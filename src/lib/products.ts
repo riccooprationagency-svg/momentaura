@@ -82,6 +82,15 @@ export type Audience = (typeof AUDIENCES)[number];
 
 export interface Product {
   slug: string;
+  /** A stock-keeping code, where the shop has one. Optional; unique when present. */
+  sku?: string;
+  /** A product that exists to test the shop and is never offered to browse. It is
+   *  excluded from every listing, the sitemap, the homepage, category and audience
+   *  pages and the campaign page REGARDLESS OF PHOTOGRAPHS, and its page says noindex.
+   *  It is not in robots.txt: a Disallow would publish the slug. It is still built,
+   *  so a direct link and an order work while it has stock. verify.mjs V21 fails if
+   *  one reaches a listing. */
+  test?: boolean;
   name: string;
   category: string;
   /** Who a listing page may say a product is for. Explicit, never inferred from
@@ -347,6 +356,12 @@ for (const product of products) {
     });
   }
 
+  if (product.sku !== undefined && (typeof product.sku !== "string" || !/^[A-Z0-9-]{3,40}$/.test(product.sku))) {
+    throw new Error(`products.json: "${product.slug}" sku must be 3 to 40 capital letters, digits or dashes.`);
+  }
+  if (product.test !== undefined && typeof product.test !== "boolean") {
+    throw new Error(`products.json: "${product.slug}" test must be true or false, or absent.`);
+  }
   const labels = new Set<string>();
   product.sizes.forEach((size, i) => {
     const where = `products.json: "${product.slug}" sizes[${i}]`;
@@ -366,6 +381,15 @@ for (const product of products) {
       }
     }
   });
+}
+
+{
+  const skus = new Set<string>();
+  for (const product of products) {
+    if (product.sku === undefined) continue;
+    if (skus.has(product.sku)) throw new Error(`products.json: sku "${product.sku}" is on two products.`);
+    skus.add(product.sku);
+  }
 }
 
 /** The colours and sizes a buyer may choose today: what is switched on. */
@@ -446,7 +470,10 @@ export const noChoiceReason = (product: Product): string | null => {
  * Derived from photos.length for the reason systemFor() is: the loop above has
  * already thrown on any entry that is not a real photograph, so a count is safe.
  */
-export const isListed = (product: Product): boolean => product.photos.length > 0;
+export const isListed = (product: Product): boolean => product.photos.length > 0 && product.test !== true;
+
+/** Test products, which are built and orderable by direct link and nowhere offered. */
+export const testProducts: Product[] = products.filter((p) => p.test === true);
 
 export const listed: Product[] = products.filter(isListed);
 

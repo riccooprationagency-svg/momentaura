@@ -117,6 +117,14 @@ globalThis.__catalogue.push({
   colours: [{ label: "Black", available: true }], sizes: [{ label: "M", chestCm: null, lengthCm: null }],
 });
 
+/* THE REAL TEST SHIRT, read from the shipped catalogue and given stock for the
+   cases: the shipped entry is at stock 0 until the owner confirms it, and a test
+   that edited the shipped file to run would be testing something else. */
+const SHIPPED = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"));
+const TEST_TEE = SHIPPED.find((p) => p.slug === "test-tshirt");
+if (!TEST_TEE) throw new Error("products.json has no test-tshirt entry");
+globalThis.__catalogue.push({ ...TEST_TEE, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" });
+
 const COUNTED = Date.parse("2026-11-17T19:42:00+03:00");
 globalThis.__catalogue.push(
   { slug: "tee-1", name: "Tee 1", price: 1000, stock: 20, stockCountedAt: "2026-11-17T19:42:00+03:00" },
@@ -2808,6 +2816,36 @@ await check("V11. a required option with nothing available disables ordering, wi
   } finally {
     entry.colours.forEach((c, i) => (c.available = was[i]));
   }
+});
+
+/* ================= the KSh 10 test shirt ================= */
+
+await check("T1. THE TEST SHIRT IS KSh 10 AT THE SERVER: one shirt to Nairobi CBD pushes exactly 10, whatever the client says", async () => {
+  const res = await push(CT([{ slug: "test-tshirt", qty: 1, colour: "Black", size: "M", price: 9999 }], { total: 1, amount: 1 }));
+  eq(res.status, 200, "status");
+  const body = await res.json();
+  eq(body.total, 10, "total in the response");
+  eq(pushes[0].Amount, 10, "amount sent to Daraja");
+  eq((await record()).items[0].unitPrice, 10, "unit price recorded");
+});
+
+await check("T2. the shipped test shirt is a test product at stock 0, in t-shirts: it cannot be ordered until the owner confirms it", async () => {
+  eq(TEST_TEE.stock, 0, "shipped stock");
+  eq(TEST_TEE.price, 10, "shipped price");
+  eq(TEST_TEE.category, "t-shirts", "category");
+  eq(TEST_TEE.test, true, "flagged as a test product");
+});
+
+await check("T3. products.ts: a test product is not listed even with photographs, and test must be a boolean", async () => {
+  const withPhoto = { photos: [colourPhoto], photoKind: "render", test: true };
+  const mod = await loadProducts(withPhoto);
+  eq(mod.isListed(mod.products[0]), false, "a test product with a photograph is unlisted");
+  eq(mod.listed.length, 0, "and absent from listed");
+  eq(mod.testProducts.length, 1, "and in testProducts");
+  const plain = await loadProducts({ photos: [colourPhoto], photoKind: "render" });
+  eq(plain.isListed(plain.products[0]), true, "the same product without the flag is listed");
+  await throwsFor({ test: "yes" }, "test must be true or false");
+  await throwsFor({ sku: "lower case" }, "sku must be");
 });
 
 /* ---------- report ---------- */
