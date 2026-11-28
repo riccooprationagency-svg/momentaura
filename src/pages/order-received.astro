@@ -29,8 +29,14 @@
 // appears the moment a real lead time exists. A date computed from a null would
 // be a made-up commitment on the one screen a buyer keeps.
 import Base from "../layouts/Base.astro";
-import { products, price } from "../lib/products";
+import { products, price, variantsOf, hasColours, sizeOptions } from "../lib/products";
 import { retired } from "../lib/retired";
+/* One hidden row per orderable combination: a product with no colours is one row,
+   keyed by its slug as it always was; a product with colours is one row per colour
+   and size that is switched on, keyed slug|colour|size. The cart reveals the ones in
+   the order, so a name, a price and an option never cross out of storage. */
+const rows = products.flatMap((product) => variantsOf(product).map((variant) => ({ product, variant })));
+
 import { afterPaymentLines } from "../lib/site";
 
 const afterPaid = afterPaymentLines();
@@ -94,18 +100,19 @@ const afterPaid = afterPaymentLines();
 
         <ul class="received__lines" role="list">
           {
-            products.map((product) => (
+            rows.map(({ product, variant }) => (
               <li
                 class="rline"
                 data-line
                 data-slug={product.slug}
+                data-key={variant.key}
                 data-name={product.name}
                 data-price={product.price}
                 data-stock={product.stock}
                 data-lead={product.leadTimeDays ?? ""}
                 hidden
               >
-                <span class="rline__name">{product.name}</span>
+                <span class="rline__name">{product.name}{variant.label ? ` (${variant.label})` : ""}</span>
                 <span class="rline__qty"><span data-qty>0</span> &times; {price(product.price)}</span>
                 <span class="rline__amount" data-line-total />
               </li>
@@ -113,7 +120,7 @@ const afterPaid = afterPaymentLines();
           }
           {
             retired.map((item) => (
-              <li class="rline" data-line data-retired data-slug={item.slug} data-name={item.name} data-price={item.price} data-lead="" hidden>
+              <li class="rline" data-line data-retired data-slug={item.slug} data-key={item.slug} data-name={item.name} data-price={item.price} data-lead="" hidden>
                 <span class="rline__name">{item.name}</span>
                 <span class="rline__qty"><span data-qty>0</span> &times; {price(item.price)}</span>
                 <span class="rline__amount" data-line-total />

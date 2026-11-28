@@ -236,7 +236,17 @@ export async function onRequest({ request, env }) {
     status: record.status,
     placedAt: record.createdAt ?? null,
     amount: record.amount,
-    items: Array.isArray(record.items) ? record.items : [],
+    /* Slug, quantity and the colour and size when there are any: what the page
+       needs to find the line it already carries. The name and unit price the
+       order recorded stay on the server. */
+    items: Array.isArray(record.items)
+      ? record.items.map(({ slug, qty, colour, size }) => ({
+          slug,
+          qty,
+          ...(typeof colour === "string" ? { colour } : {}),
+          ...(typeof size === "string" ? { size } : {}),
+        }))
+      : [],
     breakdown: breakdown(record),
     ...(dispatch ? { dispatchDate: dispatch } : {}),
   });

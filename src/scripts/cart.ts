@@ -28,7 +28,19 @@ const KEY = "momentaura.order.v1";
  * actually gates an order, and it is checked separately below. */
 const MAX_QTY = 99;
 
+/* A line is keyed by what makes it a different thing to pack. A product with no
+ * colours is keyed by its slug alone, exactly as the order always was, so one
+ * stored before colours existed still reads. A product with colours is keyed
+ * slug|colour|size, and two colours or two sizes of one product are two lines.
+ *
+ * THE KEY IS A LOOKUP, NOT A CLAIM. It is matched against the rows the page
+ * rendered at build time and a key with no row is dropped, so a hand-edited value
+ * can name nothing the shop does not sell. The server matches the same two labels
+ * against the catalogue and re-prices regardless. */
 type Order = Record<string, number>;
+type Item = { slug: string; qty: number; colour?: string; size?: string };
+/* join() reads an undefined size as empty, which is what a colour without sizes keys as. */
+const keyOf = (slug: string, colour?: string, size?: string): string => (colour ? [slug, colour, size].join("|") : slug);
 
 /* How high this product can honestly go: the lower of the hard ceiling and what
  * is actually in stock, read from the figure the page rendered out of
@@ -172,9 +184,15 @@ const addButton = q("[data-add]");
 const addedNote = q("[data-added]");
 const addedCount = q("[data-added-count]");
 
+/* The colour and size the buyer has chosen on this page. Native radios and a
+ * native <select>, rendered by the page; the script only reads them. */
+const sizePick = q<HTMLSelectElement>("[data-field=size]");
+const chosen = (): string =>
+  keyOf(addButton!.dataset.slug!, q<HTMLInputElement>("[name=colour]:checked")?.value, sizePick?.value);
+
 function paintAdded(): void {
   if (!addButton || !addedNote || !addedCount) return;
-  const qty = order[addButton.dataset.slug ?? ""] ?? 0;
+  const qty = order[chosen()] ?? 0;
   addedNote.hidden = !qty;
   addedCount.textContent = `${qty}`;
   /* The verb is kept through the flow. CLAUDE.md: "Add to order" becomes
@@ -193,11 +211,13 @@ if (addButton) {
       event.preventDefault();
       return;
     }
-    const slug = addButton.dataset.slug;
-    if (!slug) return;
+
+    /* A size is part of the line, so it has to be chosen before there is one. */
+    if (sizePick && !sizePick.value) return setFieldError("size", addButton.dataset.pick ?? "");
 
     /* Courtesy clamp — see ceiling(). At the limit this does nothing rather
        than adding a unit that checkout would refuse. */
+    const slug = chosen();
     const next = (order[slug] ?? 0) + 1;
     if (next > ceiling(addButton.dataset.stock)) return;
 
@@ -266,10 +286,15 @@ const text = (selector: string, value: string, root: ParentNode = document): voi
  * off a wire or a disk they do not control — the confirmation screen from local
  * storage, the tracking page from a response — so both validate, and validating
  * in one place is what stops the looser of the two drifting. */
-const toOrder = (items: { slug: string; qty: number }[] | undefined): Order => {
+const toOrder = (items: Item[] | undefined): Order => {
   const out: Order = {};
   for (const item of items ?? []) {
-    if (typeof item.slug === "string" && Number.isInteger(item.qty)) out[item.slug] = item.qty;
+    if (typeof item.slug !== "string" || !Number.isInteger(item.qty)) continue;
+    const key = keyOf(item.slug, item.colour, item.size);
+    out[key] = item.qty;
+    /* A product that has left the catalogue has one row, keyed by its slug, and
+       no colours to tell its lines apart: it takes the sum. */
+    if (key !== item.slug) out[item.slug] = (out[item.slug] ?? 0) + item.qty;
   }
   return out;
 };
@@ -293,7 +318,7 @@ function paintLines(quantities: Order): HTMLElement[] {
   let total = 0;
 
   for (const line of lines) {
-    const qty = quantities[line.dataset.slug ?? ""] ?? 0;
+    const qty = quantities[line.dataset.key!] ?? 0;
     line.hidden = !qty;
     if (!qty) continue;
 
@@ -351,7 +376,7 @@ function paintOrder(): void {
 
   /* The first sold-out line only. Naming one product is a specific
    * instruction; listing three is a wall to parse before they can act. */
-  const soldOut = paintLines(order).find((line) => Number(line.dataset.stock) === 0);
+  const soldOut = paintLines(order).find((line) => +line.dataset.stock! === 0);
   const blocked = soldOut ? (soldOut.dataset.name ?? soldOut.dataset.slug ?? "") : null;
 
   const empty = !units(order);
@@ -360,10 +385,8 @@ function paintOrder(): void {
 
   if (blockedNote) blockedNote.hidden = blocked === null;
   if (blocked !== null) {
-    say(
-      blockedNote,
-      `${blocked} is sold out, so this order cannot be sent. Remove it to continue with the rest.`
-    );
+    /* The sentence after the name is the page's: data-text on the note. */
+    say(blockedNote, blocked + blockedNote!.dataset.text);
   }
 
   if (checkout) {
@@ -378,7 +401,7 @@ function paintOrder(): void {
  * would hold the nav count above the number of lines the order page can show,
  * which is the count quietly lying. */
 if (lines.length) {
-  const known = new Set(lines.filter((line) => !line.dataset.retired).map((line) => line.dataset.slug));
+  const known = new Set(lines.filter((line) => !line.dataset.retired).map((line) => line.dataset.key));
   for (const slug of Object.keys(order)) {
     if (!known.has(slug)) {
       delete order[slug];
@@ -387,7 +410,7 @@ if (lines.length) {
   }
 
   for (const line of lines) {
-    const slug = line.dataset.slug ?? "";
+    const slug = line.dataset.key!;
 
     const step = (by: number) => {
       const current = order[slug] ?? 0;
@@ -445,7 +468,11 @@ if (lines.length) {
 
 /* What the buyer has ordered, as the list of slug and quantity every endpoint here
  * is sent. Nothing else about an item is ever on this side of the wire. */
-const basket = () => Object.entries(order).map(([slug, qty]) => ({ slug, qty }));
+const basket = (): Item[] =>
+  Object.entries(order).map(([key, qty]) => {
+    const [slug, colour, size] = key.split("|");
+    return { slug, qty, colour, size };
+  });
 
 const form = q<HTMLFormElement>("[data-checkout-form]");
 const submitButton = q("[data-checkout-submit]");
@@ -538,14 +565,14 @@ const post = (url: string, payload: unknown) =>
 
 async function send(
   button: HTMLElement,
-  busy: string,
   url: string,
   payload: unknown,
   slot: HTMLElement | null
 ): Promise<Sent | null> {
   const label = button.textContent;
   attr(button, OFF, "true");
-  button.textContent = busy;
+  /* What the button says while it waits is the page's: data-busy on the button. */
+  button.textContent = button.dataset.busy!;
 
   const restore = () => {
     attr(button, OFF, null);
@@ -580,7 +607,6 @@ if (form && submitButton) {
 
     const sent = await send(
       submitButton,
-      "Sending the payment prompt",
       "/api/mpesa/stk",
       /* Every field the form has — name, phone, email, county, area, landmark
        * — by name, plus the items. No price and no fee: the server reads neither
@@ -668,7 +694,6 @@ if (promoField && promoApply) {
     const mine = ++seq;
     const sent = await send(
       promoApply,
-      "Checking the code",
       "/api/promo/check",
       { promo: code, lines: basket(), county: county?.value },
       promoNote
@@ -750,7 +775,6 @@ if (trackForm && trackButton && trackResult) {
 
     const sent = await send(
       trackButton,
-      "Looking for the order",
       "/api/track",
       /* The form's own fields by name — reference and phone, which are the
        * two names the endpoint reads. */
@@ -765,7 +789,7 @@ if (trackForm && trackButton && trackResult) {
       status?: string;
       reference?: string;
       dispatchDate?: string;
-      items?: { slug: string; qty: number }[];
+      items?: Item[];
       breakdown?: Record<string, string>;
       message?: string;
       field?: string;
@@ -881,7 +905,7 @@ function paintReceived(): void {
   let snapshot: {
     reference?: string;
     checkoutRequestId?: string;
-    items?: { slug: string; qty: number }[];
+    items?: Item[];
   } | null = null;
   try {
     const raw = localStorage.getItem(PLACED);
@@ -939,6 +963,18 @@ function paintReceived(): void {
 }
 
 /* ---------- start ---------- */
+
+/* The buyer changing colour or size changes which line "Added to order" is about. */
+for (const input of qa("[name=colour],[data-field=size]")) {
+  on(input, "change", () => {
+    clearErrors();
+    paintAdded();
+    /* The chosen colour's gallery: its own image set, or the product's where it
+       has none. The page rendered one per colour. */
+    const colour = q<HTMLInputElement>("[name=colour]:checked")?.value;
+    for (const g of qa("[data-colour-gallery]")) g.hidden = g.dataset.colourGallery !== colour;
+  });
+}
 
 const start = () => {
   paintCount();

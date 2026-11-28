@@ -1,4 +1,5 @@
 import data from "../data/products.json";
+import options from "../data/options.json";
 
 /**
  * One photograph, at one 3:4 crop, in the sizes scripts/images.mjs emits.
@@ -45,7 +46,36 @@ export interface Size {
   label: string;
   chestCm: number | null;
   lengthCm: number | null;
+  /** Absent means available. false keeps the size in the data and withdraws it:
+   *  it is not offered, and the server refuses an order for it. */
+  available?: boolean;
 }
+
+/**
+ * One colour a product is made in. Optional on a product: a product with no
+ * `colours` is ordered exactly as it always was.
+ *
+ * `label` is one of the colours in src/data/options.json, which is the list of
+ * what this shop may offer. `available` follows Size: absent means yes, false
+ * withdraws it without deleting it. `photos` is that colour's own image set,
+ * written by scripts/images.mjs like the product's; a colour without one shows
+ * the product's photographs. A colour's photographs carry the product's
+ * `photoKind`.
+ *
+ * A product with colours is ordered from its own page: the colour and the size
+ * are chosen there, travel through the order as part of the line, and are
+ * matched by the server against these same labels.
+ */
+export interface Colour {
+  label: string;
+  available?: boolean;
+  photos?: Photo[];
+}
+
+/** The labels options.json allows, and the long form shown for a size. */
+export const COLOUR_LABELS: readonly string[] = options.colours;
+export const sizeName = (label: string): string =>
+  (options.sizeNames as Record<string, string>)[label] ?? label;
 
 export const AUDIENCES = ["men", "women"] as const;
 export type Audience = (typeof AUDIENCES)[number];
@@ -78,6 +108,7 @@ export interface Product {
    *  scripts/images.mjs never writes it. */
   photoKind?: "photograph" | "render";
   sizes: Size[];
+  colours?: Colour[];
   runSize?: number;
   runRemaining?: number;
   /** Optional and absent from the data, like the run fields above. No product
@@ -179,8 +210,8 @@ for (const product of products) {
     );
   }
 
-  product.photos.forEach((photo, i) => {
-    const where = `products.json: "${product.slug}" photos[${i}]`;
+  const checkPhotos = (list: Photo[], name: string) => list.forEach((photo, i) => {
+    const where = `products.json: "${product.slug}" ${name}[${i}]`;
 
     if (typeof photo?.src !== "string" || photo.src.trim() === "") {
       throw new Error(`${where} has no src. Run scripts/images.mjs; never hand-edit this array.`);
@@ -201,6 +232,7 @@ for (const product of products) {
       );
     }
   });
+  checkPhotos(product.photos, "photos");
 
   /* stockCountedAt. A sales count only means something relative to a stock count,
      so a product that can be sold says when its figure was true. The offset is
@@ -280,6 +312,41 @@ for (const product of products) {
   if (!Array.isArray(product.sizes)) {
     throw new Error(`products.json: "${product.slug}" has no sizes array. Use [] for none.`);
   }
+  /* Colours. Optional, and every part of one is held to the same standard as a
+     size: a label from options.json, no repeats, a real boolean for `available`,
+     and photographs that pass the checks the product's own do. */
+  if (product.colours !== undefined) {
+    if (!Array.isArray(product.colours) || product.colours.length === 0) {
+      throw new Error(`products.json: "${product.slug}" colours must be a non-empty array, or absent.`);
+    }
+    const seenColours = new Set<string>();
+    product.colours.forEach((colour, i) => {
+      const where = `products.json: "${product.slug}" colours[${i}]`;
+      if (!COLOUR_LABELS.includes(colour?.label)) {
+        throw new Error(`${where} label ${JSON.stringify(colour?.label)} is not one of ${COLOUR_LABELS.join(", ")} (src/data/options.json).`);
+      }
+      if (seenColours.has(colour.label)) throw new Error(`${where} repeats the colour "${colour.label}".`);
+      seenColours.add(colour.label);
+      if (colour.available !== undefined && typeof colour.available !== "boolean") {
+        throw new Error(`${where} available must be true or false, or absent.`);
+      }
+      if (colour.photos !== undefined) {
+        if (!Array.isArray(colour.photos) || colour.photos.length === 0) {
+          throw new Error(`${where} photos must be a non-empty array, or absent.`);
+        }
+        /* A product renders dark only when it has photographs of its own, so a
+           colour cannot give a product with none a dark page over a placeholder. */
+        if (product.photos.length === 0) {
+          throw new Error(`${where} has photos but "${product.slug}" has none of its own. A product with no photograph renders light until it has one.`);
+        }
+        if (!["photograph", "render"].includes(product.photoKind as string)) {
+          throw new Error(`${where} has photos but "${product.slug}" has no photoKind to say what they are.`);
+        }
+        checkPhotos(colour.photos, `colours[${i}].photos`);
+      }
+    });
+  }
+
   const labels = new Set<string>();
   product.sizes.forEach((size, i) => {
     const where = `products.json: "${product.slug}" sizes[${i}]`;
@@ -289,6 +356,9 @@ for (const product of products) {
     }
     if (labels.has(label)) throw new Error(`${where} repeats the label "${label}".`);
     labels.add(label);
+    if (size.available !== undefined && typeof size.available !== "boolean") {
+      throw new Error(`${where} available must be true or false, or absent.`);
+    }
     for (const key of ["chestCm", "lengthCm"] as const) {
       const cm = size[key];
       if (cm !== null && !(typeof cm === "number" && Number.isFinite(cm) && cm > 0)) {
@@ -297,6 +367,40 @@ for (const product of products) {
     }
   });
 }
+
+/** The colours and sizes a buyer may choose today: what is switched on. */
+export const colourOptions = (product: Product): Colour[] =>
+  (product.colours ?? []).filter((c) => c.available !== false);
+export const sizeOptions = (product: Product): Size[] => product.sizes.filter((s) => s.available !== false);
+
+/** A product with colours is ordered from its own page; one without keeps the
+ *  checkout's size field. The cart's line key follows from this. */
+export const hasColours = (product: Product): boolean => (product.colours?.length ?? 0) > 0;
+
+/** One orderable combination: its key in the cart, and what the line shows.
+ *  The key is the slug alone for a product with no colours, so an order stored
+ *  before colours existed still reads. */
+export interface Variant {
+  key: string;
+  colour: string | null;
+  size: string | null;
+  label: string;
+}
+export const variantKey = (slug: string, colour: string | null, size: string | null): string =>
+  colour === null ? slug : [slug, colour, size ?? ""].join("|");
+
+export const variantsOf = (product: Product): Variant[] => {
+  if (!hasColours(product)) return [{ key: product.slug, colour: null, size: null, label: "" }];
+  const sizes = sizeOptions(product);
+  return colourOptions(product).flatMap((c) =>
+    (sizes.length ? sizes.map((s) => s.label) : [null]).map((size) => ({
+      key: variantKey(product.slug, c.label, size),
+      colour: c.label,
+      size,
+      label: [c.label, size === null ? null : sizeName(size)].filter(Boolean).join(", "),
+    }))
+  );
+};
 
 /* ---------- what is listed ----------
  *

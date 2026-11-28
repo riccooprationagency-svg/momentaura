@@ -90,6 +90,33 @@ globalThis.__catalogue = [
    counted, which is what makes a sale before it irrelevant. tee-1 and tee-12 are
    named so that one is a prefix of the other as text: the trailing colon on the
    marker prefix is the only thing keeping their sales apart. */
+/* Colour fixture. A colour product is ordered from its own page: colour and size
+   ride on the item. Blue is switched off and XL is switched off, which is how the
+   shop withdraws an option without deleting it. */
+globalThis.__catalogue.push({
+  slug: "colour-tee",
+  name: "Colour tee",
+  price: 1000,
+  stock: 20,
+  stockCountedAt: "2026-11-17T19:42:00+03:00",
+  photos: [{ src: "/img/colour-tee-1-800.aaaa1111.webp", alt: "x", width: 800, height: 1067 }],
+  colours: [
+    { label: "Black", available: true },
+    { label: "White", available: true, photos: [{ src: "/img/colour-tee-white-1-800.bbbb2222.webp", alt: "x", width: 800, height: 1067 }] },
+    { label: "Blue", available: false },
+  ],
+  sizes: [
+    { label: "M", chestCm: null, lengthCm: null },
+    { label: "XL", chestCm: null, lengthCm: null, available: false },
+    { label: "L", chestCm: null, lengthCm: null },
+  ],
+});
+
+globalThis.__catalogue.push({
+  slug: "ten-colour", name: "Ten colour", price: 10, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00",
+  colours: [{ label: "Black", available: true }], sizes: [{ label: "M", chestCm: null, lengthCm: null }],
+});
+
 const COUNTED = Date.parse("2026-11-17T19:42:00+03:00");
 globalThis.__catalogue.push(
   { slug: "tee-1", name: "Tee 1", price: 1000, stock: 20, stockCountedAt: "2026-11-17T19:42:00+03:00" },
@@ -437,7 +464,7 @@ await check("a good order pushes, stores pending, and returns no Daraja payload"
   const stored = await record();
   eq(stored.status, "pending", "stored status");
   eq(stored.amount, 1300, "stored amount");
-  eq(stored.items, [{ slug: "crew-tee", qty: 2 }], "stored items");
+  eq(stored.items, [{ slug: "crew-tee", qty: 2, name: "Crew tee", unitPrice: 650 }], "stored items, with the name and unit price the catalogue gave");
 });
 
 await check("AN STK PROMPT IS NOT A PAYMENT — nothing is marked paid on a push", async () => {
@@ -829,13 +856,13 @@ await check("a valid size is pushed at the catalogue price and stored on the rec
   const res = await push({ ...SIZED, items: [{ slug: "sized-tee", qty: 2 }], "size-sized-tee": "L" });
   eq(res.status, 200, "status");
   eq(pushes[0].Amount, 1800, "2 x 900, Nairobi CBD is free");
-  eq((await record()).items, [{ slug: "sized-tee", qty: 2, size: "L" }], "record items");
+  eq((await record()).items, [{ slug: "sized-tee", qty: 2, size: "L", name: "Sized tee", unitPrice: 900 }], "record items");
 });
 
 await check("a size posted for a product made in no sizes is ignored, and not stored", async () => {
   const res = await push({ ...ORDER, "size-crew-tee": "M" });
   eq(res.status, 200, "status");
-  eq((await record()).items, [{ slug: "crew-tee", qty: 2 }], "record items carry no size key");
+  eq((await record()).items, [{ slug: "crew-tee", qty: 2, name: "Crew tee", unitPrice: 650 }], "record items carry no size key");
 });
 
 await check("a size field for a sized product not in the order is ignored", async () => {
@@ -846,7 +873,7 @@ await check("a size field for a sized product not in the order is ignored", asyn
 await check("a sized line and an unsized line in one order: only the sized one carries a size", async () => {
   const res = await push({ ...ORDER, items: [{ slug: "crew-tee", qty: 1 }, { slug: "sized-tee", qty: 1 }], "size-sized-tee": "M" });
   eq(res.status, 200, "status");
-  eq((await record()).items, [{ slug: "crew-tee", qty: 1 }, { slug: "sized-tee", qty: 1, size: "M" }], "record items");
+  eq((await record()).items, [{ slug: "crew-tee", qty: 1, name: "Crew tee", unitPrice: 650 }, { slug: "sized-tee", qty: 1, size: "M", name: "Sized tee", unitPrice: 900 }], "record items");
 });
 
 /* ================= sold out — the client cannot get one through =================
@@ -2396,8 +2423,11 @@ const tsDir = join(scratch, "lib");
 mkdirSync(tsDir, { recursive: true });
 {
   const src = readFileSync(join(ROOT, "src", "lib", "products.ts"), "utf8");
-  const patched = src.replace(/^import data from .*$/m, "const data = globalThis.__products;");
-  if (patched === src) throw new Error("could not find the data import — has products.ts moved it?");
+  const patched = src
+    .replace(/^import data from .*$/m, "const data = globalThis.__products;")
+    .replace(/^import options from .*$/m, "const options = globalThis.__options;");
+  if (patched === src || !patched.includes("globalThis.__options")) throw new Error("could not find the data imports — has products.ts moved them?");
+  globalThis.__options = JSON.parse(readFileSync(join(ROOT, "src", "data", "options.json"), "utf8"));
   writeFileSync(join(tsDir, "products.ts"), patched, "utf8");
 }
 let tsLoads = 0;
@@ -2411,6 +2441,7 @@ const loadProducts = async (overrides) => {
   ];
   return import(`${pathToFileURL(join(tsDir, "products.ts")).href}?n=${tsLoads++}`);
 };
+const colourPhoto = { src: "/img/x-1-800.aaaa1111.webp", alt: "a colour", width: 800, height: 1067 };
 const throwsFor = async (overrides, wanted) => {
   try {
     await loadProducts(overrides);
@@ -2607,6 +2638,117 @@ await check("A12. a once-per-phone amount code is recorded as such, as a percent
   await seedPromo("OFFONCE", amountRecord(100, { oncePerPhone: true }));
   await push(tee({ promo: "OFFONCE" }));
   eq((await record()).promoOncePerPhone, true, "recorded on the order");
+});
+
+await check("C1. products.ts accepts colours from options.json, with availability and their own photographs", async () => {
+  await loadProducts({
+    photos: [colourPhoto],
+    photoKind: "render",
+    colours: [{ label: "Black", available: true }, { label: "Gray", available: false, photos: [colourPhoto] }],
+    sizes: [{ label: "XXL", chestCm: null, lengthCm: null, available: false }],
+  });
+});
+
+await check("C2. products.ts refuses a colour not in options.json, a repeat, a non-boolean available and an empty list", async () => {
+  await throwsFor({ colours: [{ label: "Pink" }] }, "Pink");
+  await throwsFor({ colours: [{ label: "Black" }, { label: "Black" }] }, "repeats the colour");
+  await throwsFor({ colours: [{ label: "Black", available: "yes" }] }, "available");
+  await throwsFor({ colours: [] }, "non-empty");
+});
+
+await check("C3. products.ts refuses colour photographs with no photoKind, no alt text, or a path outside /img/", async () => {
+  await throwsFor({ photos: [colourPhoto], colours: [{ label: "Black", photos: [colourPhoto] }] }, "photoKind");
+  await throwsFor({ photoKind: "render", colours: [{ label: "Black", photos: [colourPhoto] }] }, "none of its own");
+  await throwsFor({ photoKind: "render", photos: [colourPhoto], colours: [{ label: "Black", photos: [{ ...colourPhoto, alt: "" }] }] }, "alt");
+  await throwsFor({ photoKind: "render", photos: [colourPhoto], colours: [{ label: "Black", photos: [{ ...colourPhoto, src: "/elsewhere/x.webp" }] }] }, "/img/");
+});
+
+/* ================= colours and sizes: distinct lines, validated, re-priced =================
+   A colour product is one product on several lines. Everything about the line is
+   looked up server-side; the request supplies only the two labels. */
+
+const CT = (items, extra = {}) => ({ ...ORDER, items, ...extra });
+
+await check("V1. two colours and sizes of one product are two lines, priced by the catalogue, each carrying its own colour and size", async () => {
+  const res = await push(CT([
+    { slug: "colour-tee", qty: 1, colour: "Black", size: "M" },
+    { slug: "colour-tee", qty: 2, colour: "White", size: "L" },
+  ]));
+  eq(res.status, 200, "status");
+  eq(pushes[0].Amount, 3000, "3 x 1000, Nairobi CBD is free");
+  eq((await record()).items, [
+    { slug: "colour-tee", qty: 1, colour: "Black", size: "M", name: "Colour tee", unitPrice: 1000 },
+    { slug: "colour-tee", qty: 2, colour: "White", size: "L", name: "Colour tee", unitPrice: 1000 },
+  ], "two lines on the record");
+});
+
+await check("V2. the SAME colour and size twice is refused: a quantity cap cannot be stepped around by repeating a line", async () => {
+  const res = await push(CT([
+    { slug: "colour-tee", qty: 1, colour: "Black", size: "M" },
+    { slug: "colour-tee", qty: 1, colour: "Black", size: "M" },
+  ]));
+  eq(res.status, 400, "status");
+  eq(pushes.length, 0, "nothing pushed");
+});
+
+await check("V3. a colour switched off, unknown or missing is refused; so is a size switched off, unknown or missing", async () => {
+  for (const item of [
+    { colour: "Blue", size: "M" },
+    { colour: "Pink", size: "M" },
+    { size: "M" },
+    { colour: "Black", size: "XL" },
+    { colour: "Black", size: "XXL" },
+    { colour: "Black" },
+    { colour: 7, size: "M" },
+  ]) {
+    const res = await push(CT([{ slug: "colour-tee", qty: 1, ...item }]));
+    eq(res.status, 400, `refused: ${JSON.stringify(item)}`);
+  }
+  eq(pushes.length, 0, "nothing pushed");
+});
+
+await check("V4. a colour named on a product with no colours is refused; an uncoloured sized product is sized by its form field as before", async () => {
+  eq((await push(CT([{ slug: "crew-tee", qty: 1, colour: "Black" }]))).status, 400, "colour on crew-tee");
+  eq((await push(CT([{ slug: "sized-tee", qty: 1 }], { "size-sized-tee": "M" }))).status, 200, "the old rule is unchanged");
+});
+
+await check("V5. A PRICE, NAME OR UNIT PRICE ON A LINE IS NEVER READ: the record carries the catalogue's", async () => {
+  await push(CT([{ slug: "colour-tee", qty: 1, colour: "Black", size: "M", price: 1, unitPrice: 1, name: "Free tee" }]));
+  eq(pushes[0].Amount, 1000, "amount");
+  const item = (await record()).items[0];
+  eq([item.name, item.unitPrice], ["Colour tee", 1000], "name and unit price from the catalogue");
+});
+
+await check("V6. STOCK IS ONE FIGURE PER PRODUCT: two lines of 15 against stock 20 are refused, though each alone would pass", async () => {
+  const res = await push(CT([
+    { slug: "colour-tee", qty: 15, colour: "Black", size: "M" },
+    { slug: "colour-tee", qty: 15, colour: "White", size: "M" },
+  ]));
+  eq(res.status, 409, "status");
+  has((await res.json()).message, "only 20 of the Colour tee left", "the figure");
+  eq(pushes.length, 0, "nothing pushed");
+});
+
+await check("V7. a paid order with two lines of one product writes ONE sold marker holding the SUM, so stock is not undercounted", async () => {
+  const res = await push(CT([
+    { slug: "colour-tee", qty: 3, colour: "Black", size: "M" },
+    { slug: "colour-tee", qty: 4, colour: "White", size: "L" },
+  ]));
+  const body = await res.json();
+  eq((await hit(callbackBody({ id: body.checkoutRequestId, amount: 7000 }))).status, 200, "callback");
+  eq((await record(body.checkoutRequestId)).status, "paid", "paid");
+  eq(soldKeys("colour-tee"), [`sold:colour-tee:${body.reference}`], "one marker");
+  const marker = await kv.getWithMetadata(`sold:colour-tee:${body.reference}`);
+  eq(marker.metadata.qty, 7, "holding 3 + 4");
+});
+
+/* A colour product at KSh 10, the live-test price: the amount is the catalogue's. */
+await check("V8. a colour line priced KSh 10 pushes exactly 10, whatever the client says", async () => {
+  const res = await push(CT([{ slug: "ten-colour", qty: 1, colour: "Black", size: "M", price: 9999 }], { total: 1, amount: 1 }));
+  eq(res.status, 200, "status");
+  eq((await res.json()).total, 10, "total in the response");
+  eq(pushes[0].Amount, 10, "amount sent to Daraja");
+  eq((await record()).items[0].unitPrice, 10, "unit price recorded");
 });
 
 /* ---------- report ---------- */

@@ -41,6 +41,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const BY_SLUG = new Map(catalogue.map((p) => [p.slug, p]));
 
+/* An option the shop has switched off stays in the data, so it can be switched
+ * back on, and is refused here. Absent means available. */
+const live = (option) => option.available !== false;
+
 /* Where it is going. Long enough for "Kahawa Sukari, off Thika Road" and for a
  * landmark a rider can find, short enough that nothing absurd is stored against
  * an order or read out over the phone. */
@@ -134,7 +138,14 @@ const no = (status, message, field) => ({ ok: false, status, message, field });
  * @returns {Promise<null | {ok: false, status: number, message: string, field: string}>}
  */
 export async function checkStock(kv, lines) {
-  for (const { slug, qty } of lines) {
+  /* ONE FIGURE PER PRODUCT. Stock is counted per slug and an order can now hold
+     several lines of one slug (a colour or size each), so a line is not compared
+     against the stock on its own: two lines of 15 would both pass against 20 and
+     sell 30. */
+  const wanted = new Map();
+  for (const { slug, qty } of lines) wanted.set(slug, (wanted.get(slug) ?? 0) + qty);
+
+  for (const [slug, qty] of wanted) {
     const product = BY_SLUG.get(slug);
     const left = await remaining(kv, product);
 
@@ -221,11 +232,6 @@ export function readOrder(payload) {
     const slug = item.slug;
     if (typeof slug !== "string") return no(400, MESSAGES.bad_request, "items");
 
-    /* One line per product. Two lines for the same slug would otherwise let a
-       quantity cap be stepped around by repeating the slug. */
-    if (seen.has(slug)) return no(400, MESSAGES.bad_request, "items");
-    seen.add(slug);
-
     const product = BY_SLUG.get(slug);
     /* Not in the catalogue: rejected, never skipped. Silently dropping a line
        sends the buyer to a payment page for less than they asked for. */
@@ -240,26 +246,46 @@ export function readOrder(payload) {
        left to sell depends on sales recorded in KV: see checkStock() below, which
        the push calls straight after this and which says the same things. */
 
-    /* THE SIZE, for a product that is made in sizes, and only for one. The
-       checkout form posts it as its own field, size-<slug>, from a native
-       <select> on that line, so it reaches here beside the items rather than
-       inside them. Matched exactly against the labels in products.json: a
-       label that is not one of them is refused rather than stored, because an
-       order for a size nobody makes is an order that cannot be packed.
-       A product with no sizes ignores the field entirely — the form posts one
-       per sized product whether or not it is in the order. */
+    /* COLOUR AND SIZE. A product with colours is ordered from its own page: the
+       colour and the size ride on the item, matched exactly against the labels in
+       products.json and against what is switched on. One that is not offered is
+       refused, because an order for a colour nobody has cannot be packed. The same
+       product may appear on several lines, one per colour and size; a repeat of
+       the SAME combination is refused for the reason a repeated slug always was,
+       so a quantity cap cannot be stepped around by repeating a line.
+
+       A product without colours keeps the old rule: one line per product, its
+       size chosen on the checkout form and posted as size-<slug>. It has no colour
+       to carry, so an item that names one is not an order this shop wrote. */
+    const colours = Array.isArray(product.colours) ? product.colours : [];
     const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+    let colour = null;
     let size = null;
-    if (sizes.length > 0) {
-      const field = `size-${slug}`;
-      const chosen = Object.hasOwn(payload, field) ? payload[field] : undefined;
-      size = sizes.find((s) => s.label === chosen)?.label ?? null;
-      if (size === null) return no(400, `Choose a size for the ${product.name}.`, field);
+
+    if (colours.length > 0) {
+      colour = typeof item.colour === "string" ? (colours.find((c) => c.label === item.colour && live(c))?.label ?? null) : null;
+      if (colour === null) return no(400, `Choose a colour for the ${product.name}.`, "items");
+      if (sizes.length > 0) {
+        size = typeof item.size === "string" ? (sizes.find((s) => s.label === item.size && live(s))?.label ?? null) : null;
+        if (size === null) return no(400, `Choose a size for the ${product.name}.`, "items");
+      }
+    } else {
+      if (item.colour !== undefined && item.colour !== null) return no(400, MESSAGES.bad_request, "items");
+      if (sizes.length > 0) {
+        const field = `size-${slug}`;
+        const chosen = Object.hasOwn(payload, field) ? payload[field] : undefined;
+        size = sizes.find((s) => s.label === chosen && live(s))?.label ?? null;
+        if (size === null) return no(400, `Choose a size for the ${product.name}.`, field);
+      }
     }
+
+    const lineKey = [slug, colour ?? "", colours.length > 0 ? (size ?? "") : ""].join("|");
+    if (seen.has(lineKey)) return no(400, MESSAGES.bad_request, "items");
+    seen.add(lineKey);
 
     const amount = product.price * qty;
     subtotal += amount;
-    lines.push({ slug, name: product.name, qty, price: product.price, amount, size });
+    lines.push({ slug, name: product.name, qty, price: product.price, amount, size, colour });
   }
 
   if (subtotal <= 0) return no(400, MESSAGES.empty, "items");

@@ -1,0 +1,10 @@
+{
+  "_note": "The colour and size labels a product may offer. Edit this file to allow another label; edit a product in products.json to switch one on or off (\"available\") or to give a colour its own photographs. Nothing is offered to a buyer until a product lists it. A size label not named in sizeNames is shown as written.",
+  "colours": ["Black", "White", "Blue", "Red", "Gray"],
+  "sizeNames": {
+    "S": "Small (S)",
+    "M": "Medium (M)",
+    "XL": "Extra Large (XL)",
+    "XXL": "Double Extra Large (XXL)"
+  }
+}
