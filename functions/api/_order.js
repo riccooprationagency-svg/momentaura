@@ -89,6 +89,9 @@ export const MESSAGES = {
   county: "Choose the county the order is going to.",
   area: "Enter the area or estate the order is going to.",
   landmark: "Enter a landmark a rider can find, like a shop or a stage.",
+  /* MAX_LINES is stated in the sentence, so the number the buyer reads is the one
+     enforced. Each colour and size of a product is one line. */
+  too_many: `An order can have at most ${MAX_LINES} lines, and each colour and size of a product is one line. Remove some and order the rest separately, or ${REACH} to order in bulk.`,
 };
 
 /* Order reference. Unambiguous read-aloud alphabet: no O/0, no I/1, no S/5,
@@ -186,7 +189,7 @@ export function readOrder(payload) {
   const { items, name, phone, email, county, area, landmark } = payload;
 
   if (!Array.isArray(items) || items.length === 0) return no(400, MESSAGES.empty, "items");
-  if (items.length > MAX_LINES) return no(400, MESSAGES.bad_request, "items");
+  if (items.length > MAX_LINES) return no(400, MESSAGES.too_many, "items");
 
   /* ---------- the customer ---------- */
 

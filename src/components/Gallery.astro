@@ -273,6 +273,7 @@ const group = `photo-${product?.slug}`;
                 alt=""
                 width={photo.width}
                 height={photo.height}
+                loading={deferred ? "lazy" : undefined}
                 decoding="async"
               />
             </picture>
