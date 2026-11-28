@@ -41,7 +41,7 @@ const stripLive = campaignLive();
 const AUDIENCE_TILES = {
   men: { name: "Men", line: "Everything listed for men" },
   women: { name: "Women", line: "Everything listed for women" },
-  gift: { name: "Gift", line: "Order for someone else" },
+  gift: { name: "Gifts", line: "Order for someone else" },
 } as const;
 const audienceTiles = audiencesWithPages().map((a) => ({ slug: a, ...AUDIENCE_TILES[a] }));
 
@@ -345,6 +345,12 @@ const cta = stripLive
   .tiles.tiles--audience {
     margin-block-end: var(--s-56);
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    .tiles.tiles--audience {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .tiles {
