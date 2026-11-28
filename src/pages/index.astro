@@ -22,7 +22,7 @@ import ProductReveal from "../components/ProductReveal.astro";
 import Gallery from "../components/Gallery.astro";
 import { heroImage } from "../lib/hero";
 import { campaign, campaignLive, fullDate } from "../lib/campaign";
-import { categories, firstIn, listed } from "../lib/products";
+import { audiencesWithPages, categories, firstIn, listed } from "../lib/products";
 import { site } from "../lib/site";
 
 // The categories are derived from products.json in one place now, so the tiles
@@ -35,6 +35,15 @@ import { site } from "../lib/site";
 // products in catalogue order; fewer than two listed renders fewer.
 const revealed = listed.slice(0, 2);
 const stripLive = campaignLive();
+
+// Text-only entry points, one per audience that has a page: the same helper the
+// route and the footer read, so a tile cannot point at a page that is not built.
+const AUDIENCE_TILES = {
+  men: { name: "Men", line: "Everything listed for men" },
+  women: { name: "Women", line: "Everything listed for women" },
+  gift: { name: "Gift", line: "Order for someone else" },
+} as const;
+const audienceTiles = audiencesWithPages().map((a) => ({ slug: a, ...AUDIENCE_TILES[a] }));
 
 // Where the hero's one button goes. While the campaign is live it is the page the
 // strip links to; otherwise the first category page. Never a typed product.
@@ -112,6 +121,15 @@ const cta = stripLive
 
   <section class="band" data-system="light">
     <div class="wrap">
+      {
+        audienceTiles.length > 0 && (
+          <div class="tiles tiles--audience">
+            {audienceTiles.map((a) => (
+              <CategoryTile slug={a.slug} href={`/for/${a.slug}`} name={a.name} line={a.line} />
+            ))}
+          </div>
+        )
+      }
       <h2 class="section-heading">What is made here</h2>
       <div class="tiles">
         {categories.map((c) => (
@@ -322,6 +340,11 @@ const cta = stripLive
     text-transform: uppercase;
     font-weight: var(--w-medium);
     margin-block-end: var(--s-40);
+  }
+
+  .tiles.tiles--audience {
+    margin-block-end: var(--s-56);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .tiles {

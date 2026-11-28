@@ -15,18 +15,20 @@ interface Props {
   /** What the category holds, from CATEGORY_COPY. Declared there, never
    *  invented at render time. */
   line: string;
-  /** The category's first listed product. */
-  product: Product;
+  /** The category's first listed product. Omitted for a text-only tile (the
+   *  audience entry points on the homepage), which shows no picture. */
+  product?: Product;
+  href?: string;
 }
 
-const { slug, name, line, product } = Astro.props;
-const system = systemFor(product);
+const { slug, name, line, product, href } = Astro.props;
+const system = product ? systemFor(product) : "light";
 ---
 
 <!-- /hoodies, not /shop/hoodies. The category pages sit at the root, and this
      href pointed at a path step 6 does not build. -->
-<a class="tile" href={`/${slug}`} data-system={system}>
-  <Gallery product={product} />
+<a class="tile" href={href ?? `/${slug}`} data-system={system}>
+  {product && <Gallery product={product} />}
   <span class="tile__name">{name}</span>
   <span class="tile__line">{line}</span>
 </a>
@@ -52,6 +54,9 @@ const system = systemFor(product);
   }
 
   .tile__name {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-target);
     font-family: var(--font-mono);
     font-size: var(--t-docket);
     letter-spacing: var(--tr-docket);

@@ -27,7 +27,12 @@ interface Props {
 }
 
 const { audience } = Astro.props as Props;
-const name = audience === "men" ? "Men" : "Women";
+const NAMES = { men: "Men", women: "Women", gift: "Gifts" } as const;
+const name = NAMES[audience];
+const intro =
+  audience === "gift"
+    ? "Any item can be ordered for someone else. Put their name in the Name field and your own number in the Phone field, because M-Pesa sends the payment prompt to that number."
+    : null;
 const items = productsFor(audience);
 
 /* One group per category that has at least one product for this audience, in
@@ -41,6 +46,7 @@ const groups: { slug: string; name: string; items: Product[] }[] = categories
   <div class="wrap page">
     <header class="page__head">
       <h1 class="page__heading">{name}</h1>
+      {intro && <p class="page__intro">{intro}</p>}
     </header>
 
     {
@@ -70,6 +76,14 @@ const groups: { slug: string; name: string; items: Product[] }[] = categories
     line-height: var(--lh-display);
     text-transform: uppercase;
     font-weight: var(--w-medium);
+  }
+
+  .page__intro {
+    margin-block-start: var(--s-20);
+    max-width: var(--hero-measure);
+    font-size: var(--t-body-sm);
+    line-height: var(--lh-ui);
+    color: var(--fg-muted);
   }
 
   .group + .group {

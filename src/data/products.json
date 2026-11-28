@@ -73,7 +73,8 @@
     "category": "t-shirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1200,
     "material": "Cotton",
@@ -142,7 +143,8 @@
     "category": "t-shirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1200,
     "material": "Cotton",
@@ -211,7 +213,8 @@
     "category": "t-shirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1200,
     "material": "Cotton",
@@ -267,7 +270,8 @@
     "category": "t-shirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1200,
     "material": "Cotton",
@@ -324,7 +328,8 @@
     "category": "t-shirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1200,
     "material": "Cotton",
@@ -393,7 +398,8 @@
     "category": "t-shirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1200,
     "material": "Cotton",
@@ -447,7 +453,9 @@
     "slug": "tee-white-woman-with-drink",
     "name": "The Dramatic: Graphic Tee",
     "category": "t-shirts",
-    "audience": [],
+    "audience": [
+      "gift"
+    ],
     "price": 1200,
     "material": "Cotton Kings collection",
     "fabricWeight": null,
@@ -493,7 +501,9 @@
     "slug": "tee-white-three-cats",
     "name": "The Purrfect Trio: Graphic Tee",
     "category": "t-shirts",
-    "audience": [],
+    "audience": [
+      "gift"
+    ],
     "price": 1200,
     "material": "Cotton Kings collection",
     "fabricWeight": null,
@@ -545,7 +555,9 @@
     "slug": "tee-white-line-art-face",
     "name": "The Femme Aura: Graphic Tee",
     "category": "t-shirts",
-    "audience": [],
+    "audience": [
+      "gift"
+    ],
     "price": 1200,
     "material": "Cotton Kings collection",
     "fabricWeight": null,
@@ -597,7 +609,9 @@
     "slug": "tee-white-yellow-hands",
     "name": "The Bold Grip: Graphic Tee",
     "category": "t-shirts",
-    "audience": [],
+    "audience": [
+      "gift"
+    ],
     "price": 1200,
     "material": "Cotton Kings collection",
     "fabricWeight": null,
@@ -719,7 +733,8 @@
     "category": "hoodies",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 3500,
     "material": "Cotton",
@@ -851,7 +866,8 @@
     "category": "hoodies",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 3500,
     "material": "Cotton",
@@ -912,7 +928,8 @@
     "category": "sweatshirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1500,
     "material": "Cotton",
@@ -974,7 +991,8 @@
     "category": "sweatshirts",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 1500,
     "material": "Cotton",
@@ -1068,7 +1086,8 @@
     "category": "tracksuits",
     "audience": [
       "men",
-      "women"
+      "women",
+      "gift"
     ],
     "price": 6200,
     "material": "Cotton",
