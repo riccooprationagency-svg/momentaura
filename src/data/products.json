@@ -126,6 +126,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -188,6 +195,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -238,6 +252,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -287,6 +308,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -349,6 +377,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -399,6 +434,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -668,6 +710,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -730,6 +779,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -793,6 +849,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -910,6 +973,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   },
   {
@@ -1065,6 +1135,13 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      { "label": "Black", "available": true },
+      { "label": "White", "available": true },
+      { "label": "Blue", "available": true },
+      { "label": "Red", "available": true },
+      { "label": "Grey", "available": true }
     ]
   }
 ]

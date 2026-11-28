@@ -20,7 +20,7 @@
 // background: a surface that forgets to opt in renders quietly, never loudly. A
 // new page composing this component cannot accidentally spend the colour, and
 // spending it is unrecoverable — Seal means closed exactly as long as it is rare.
-import { incomingBy, isIncoming, longDate, type Product } from "../lib/products";
+import { hasColours, incomingBy, isIncoming, longDate, type Product } from "../lib/products";
 
 interface Props {
   product: Product;
@@ -82,7 +82,9 @@ const rows = [
               <span
                 class={row.fact ? "docket__value--fact" : row.muted ? "docket__value--muted" : undefined}
               >
-                {row.label === "Stock" ? `${row.value} in stock` : row.value}
+                {row.label === "Stock"
+                  ? `${row.value} in stock${hasColours(product) ? " across all colours" : ""}`
+                  : row.value}
               </span>
             )}
           </dd>
