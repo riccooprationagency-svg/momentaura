@@ -22,6 +22,7 @@ import {
   telHref,
   whatsappHref,
 } from "../lib/site";
+import SocialLink from "../components/SocialLink.astro";
 import { audiencesWithPages, categories } from "../lib/products";
 import { campaign, campaignLive } from "../lib/campaign";
 
@@ -111,8 +112,9 @@ const FOOTER = [
 ];
 
 /* The shop's own Facebook and Instagram pages, from site.json through the
-   validator in lib/site.ts. Text only: no logo, no icon, no brand mark, because
-   CLAUDE.md bans third-party trademarks in imagery. Plain links, no
+   validator in lib/site.ts. Each keeps its visible text; the single-colour glyph
+   beside it comes from SocialLink under CLAUDE.md's footer-only exception of
+   28 Nov 2026, and nothing else on the site carries a platform mark. Plain links, no
    target="_blank", and noreferrer so following one does not tell the other
    site which page it came from. verify.mjs V15 holds all of this on dist/. */
 const SOCIAL = socialLinks();
@@ -261,7 +263,7 @@ const ld = JSON.stringify(organizationLd()).replace(/</g, "\\u003c");
         </nav>
 
         <div class="foot__links foot__reach">
-          <a href={whatsappHref("WEB-FOOTER")}>Message MomentAura on WhatsApp</a>
+          <SocialLink platform="whatsapp" href={whatsappHref("WEB-FOOTER")} label="Message MomentAura on WhatsApp" />
           <a href={telHref()}>Call {phoneDisplay()}</a>
           <a class="foot__email" href={mailtoHref("general")}
             >{emailParts("general")[0]}<wbr />{emailParts("general")[1]}</a
@@ -272,9 +274,7 @@ const ld = JSON.stringify(organizationLd()).replace(/</g, "\\u003c");
           SOCIAL.length > 0 && (
             <nav class="foot__links" aria-label="MomentAura on social media">
               {SOCIAL.map((link) => (
-                <a href={link.href} rel="noopener noreferrer">
-                  {link.label}
-                </a>
+                <SocialLink platform={link.network} href={link.href} label={link.label} rel="noopener noreferrer" />
               ))}
             </nav>
           )
@@ -471,7 +471,10 @@ const ld = JSON.stringify(organizationLd()).replace(/</g, "\\u003c");
     gap: var(--s-12);
   }
 
-  .foot__links a {
+  /* :global(a) because three of these anchors are rendered by SocialLink, and a
+     scoped selector only reaches elements in this file's own template. Same
+     elements, same values as before. */
+  .foot__links :global(a) {
     font-size: var(--t-caption);
     text-decoration: none;
     display: flex;
@@ -479,7 +482,7 @@ const ld = JSON.stringify(organizationLd()).replace(/</g, "\\u003c");
     min-height: var(--tap-target);
   }
 
-  .foot__links a:hover {
+  .foot__links :global(a:hover) {
     text-decoration: underline;
     text-underline-offset: var(--underline-offset);
   }
