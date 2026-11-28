@@ -28,13 +28,13 @@ import Base from "../layouts/Base.astro";
 import Button from "../components/Button.astro";
 import Field from "../components/Field.astro";
 import OrderHelp from "../components/OrderHelp.astro";
-import { products, price, variantsOf, hasColours, sizeOptions } from "../lib/products";
+import { products, price, historicVariantsOf } from "../lib/products";
 import { retired } from "../lib/retired";
-/* One hidden row per orderable combination: a product with no colours is one row,
-   keyed by its slug as it always was; a product with colours is one row per colour
-   and size that is switched on, keyed slug|colour|size. The cart reveals the ones in
-   the order, so a name, a price and an option never cross out of storage. */
-const rows = products.flatMap((product) => variantsOf(product).map((variant) => ({ product, variant })));
+/* One hidden row per combination the data has EVER offered, switched on or not.
+   This screen describes an order that was already placed, so a colour or size
+   withdrawn since (available: false) must still have a line to appear on. The
+   live pages (/order, /checkout) use variantsOf and only offer what is on. */
+const rows = products.flatMap((product) => historicVariantsOf(product).map((variant) => ({ product, variant })));
 
 import { REACH } from "../../functions/api/_site.js";
 ---

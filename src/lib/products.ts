@@ -413,10 +413,9 @@ export interface Variant {
 export const variantKey = (slug: string, colour: string | null, size: string | null): string =>
   colour === null ? slug : [slug, colour, size ?? ""].join("|");
 
-export const variantsOf = (product: Product): Variant[] => {
+const variantsFrom = (product: Product, colours: Colour[], sizes: Size[]): Variant[] => {
   if (!hasColours(product)) return [{ key: product.slug, colour: null, size: null, label: "" }];
-  const sizes = sizeOptions(product);
-  return colourOptions(product).flatMap((c) =>
+  return colours.flatMap((c) =>
     (sizes.length ? sizes.map((s) => s.label) : [null]).map((size) => ({
       key: variantKey(product.slug, c.label, size),
       colour: c.label,
@@ -424,6 +423,33 @@ export const variantsOf = (product: Product): Variant[] => {
       label: [c.label, size === null ? null : sizeName(size)].filter(Boolean).join(", "),
     }))
   );
+};
+
+/** What a buyer may order today: /order and /checkout. */
+export const variantsOf = (product: Product): Variant[] =>
+  variantsFrom(product, colourOptions(product), sizeOptions(product));
+
+/**
+ * Every combination the data has ever offered, switched on or not: the rows
+ * /track and /order-received carry, because those two screens describe an order
+ * that was already placed. A colour or size switched off AFTER an order must still
+ * have a line to show it on, and `available: false` is exactly how a shop
+ * withdraws one. Switch an option off; do not delete it from products.json while
+ * an order for it can still be looked up, because a deleted option has no row.
+ */
+export const historicVariantsOf = (product: Product): Variant[] =>
+  variantsFrom(product, product.colours ?? [], product.sizes);
+
+/**
+ * Why a product cannot be ordered although it is in stock, or null. A colour
+ * product with every colour switched off, or a product whose sizes are all
+ * switched off, has nothing the buyer can choose, and a page that still offered
+ * "Add to order" would send them to a refusal. Said in a sentence on the page.
+ */
+export const noChoiceReason = (product: Product): string | null => {
+  if (hasColours(product) && colourOptions(product).length === 0) return "No colour is available at the moment.";
+  if (product.sizes.length > 0 && sizeOptions(product).length === 0) return "No size is available at the moment.";
+  return null;
 };
 
 /* ---------- what is listed ----------

@@ -41,6 +41,21 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const BY_SLUG = new Map(catalogue.map((p) => [p.slug, p]));
 
+export const nameForSlug = (slug) => BY_SLUG.get(slug)?.name ?? slug;
+
+/* The first picture an order line should be shown with: the chosen colour's own
+ * image set when it has one, the product's photographs otherwise. A path under
+ * /img/ or null, never a URL the request supplied. Used by the paid-order alert,
+ * so a product that has left the catalogue simply has no picture. */
+export function imageFor(slug, colour) {
+  const product = BY_SLUG.get(slug);
+  if (!product) return null;
+  const chosen = colour ? (product.colours ?? []).find((c) => c.label === colour) : undefined;
+  const photos = Array.isArray(chosen?.photos) && chosen.photos.length > 0 ? chosen.photos : product.photos;
+  const src = Array.isArray(photos) ? photos[0]?.src : undefined;
+  return typeof src === "string" && src.startsWith("/img/") ? src : null;
+}
+
 /* An option the shop has switched off stays in the data, so it can be switched
  * back on, and is refused here. Absent means available. */
 const live = (option) => option.available !== false;
@@ -89,6 +104,9 @@ export const MESSAGES = {
   county: "Choose the county the order is going to.",
   area: "Enter the area or estate the order is going to.",
   landmark: "Enter a landmark a rider can find, like a shop or a stage.",
+  /* MAX_LINES is stated in the sentence, so the number the buyer reads is the one
+     enforced. Each colour and size of a product is one line. */
+  too_many: `An order can have at most ${MAX_LINES} lines, and each colour and size of a product is one line. Remove some and order the rest separately, or ${REACH} to order in bulk.`,
 };
 
 /* Order reference. Unambiguous read-aloud alphabet: no O/0, no I/1, no S/5,
@@ -186,7 +204,7 @@ export function readOrder(payload) {
   const { items, name, phone, email, county, area, landmark } = payload;
 
   if (!Array.isArray(items) || items.length === 0) return no(400, MESSAGES.empty, "items");
-  if (items.length > MAX_LINES) return no(400, MESSAGES.bad_request, "items");
+  if (items.length > MAX_LINES) return no(400, MESSAGES.too_many, "items");
 
   /* ---------- the customer ---------- */
 

@@ -47,6 +47,7 @@ import {
   relatedTo,
   sizeChart,
   colourOptions,
+  noChoiceReason,
   sizeOptions,
   sizeName,
   hasColours,
@@ -107,12 +108,17 @@ const coloured = hasColours(product);
 // gallery and nothing to swap.
 const firstColour = colours[0]?.label ?? "";
 const swapping = colours.some((c) => (c.photos?.length ?? 0) > 0);
+// In stock but nothing the buyer can choose (every colour or every size switched
+// off): ordering is disabled, with the reason in a line.
+const noChoice = soldOut ? null : noChoiceReason(product);
 
 // Gallery draws the strip from two photographs up; the page only has to make
 // room for it. The second-row photograph needs three: with two, the last one is
 // a thumbnail away already, and the second row would repeat half the shoot.
 const strip = product.photos.length >= 2;
-const closeup = product.photos.length >= 3;
+// The close-up is the product's own last photograph. While colour galleries are
+// swapping it would show one colour beside another colour's gallery, so it is left out.
+const closeup = product.photos.length >= 3 && !swapping;
 
 /* ---------- the information section ----------
  *
@@ -195,7 +201,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
           Saying so here is what keeps the buyer from looking for it.
         -->
         {
-          coloured && !soldOut ? (
+          coloured && !soldOut && !noChoice ? (
             <div class="detail__options">
               <fieldset class="detail__colours">
                 <legend class="detail__optlabel">Colour</legend>
@@ -217,6 +223,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
             </div>
           ) : (
             !coloured &&
+            !noChoice &&
             sizesOn.length > 0 && (
               <p class="detail__sizes">
                 Sizes: {sizesOn.map((s) => s.label).join(", ")}. You choose one at checkout.
@@ -247,6 +254,10 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
             <Button variant="filled" disabled describedby="detail-closed">
               <span class="detail__soldout">{incoming ? "Not in stock yet" : "Sold out"}</span>
             </Button>
+          ) : noChoice ? (
+            <Button variant="filled" disabled describedby="detail-closed">
+              <span class="detail__soldout">Unavailable</span>
+            </Button>
           ) : (
             <Button variant="filled" data-add data-slug={product.slug} data-stock={product.stock} data-pick="Choose a size to add this to your order.">
               Add to order
@@ -267,6 +278,14 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
                 to send.
               </p>
             )
+          )
+        }
+
+        {
+          noChoice && (
+            <p class="detail__closed" id="detail-closed">
+              {noChoice} It cannot be ordered until that changes.
+            </p>
           )
         }
 

@@ -2318,7 +2318,7 @@ await check("S15. an uncapped promo code never lists its own prefix; the only li
   eq(kv.listed.filter((p) => p.startsWith("sold:")), ["sold:tee-1:"], "the stock list");
 });
 
-const EXPECT_OPS = { accepted: { list: 1, get: 2, put: 5 }, refused: { list: 1, get: 0, put: 0 }, promo: { list: 1, get: 3, put: 6 } };
+const EXPECT_OPS = { accepted: { list: 1, get: 2, put: 6 }, refused: { list: 1, get: 0, put: 0 }, promo: { list: 1, get: 3, put: 7 } };
 
 await check("S20. a sale keeps its first time: markers land, the paid write fails, the count is moved later, the retry succeeds, and the sale is NOT subtracted from the new count", async () => {
   const { reference } = await (await push(stockOrder([{ slug: "tee-1", qty: 2 }]))).json();
@@ -2757,6 +2757,65 @@ await check("V8. a colour line priced KSh 10 pushes exactly 10, whatever the cli
   eq((await res.json()).total, 10, "total in the response");
   eq(pushes[0].Amount, 10, "amount sent to Daraja");
   eq((await record()).items[0].unitPrice, 10, "unit price recorded");
+});
+
+await check("V9. more than ten lines is refused 400 with the limit stated and the shop's phone number, and nothing is pushed", async () => {
+  const lines = Array.from({ length: 11 }, (_, i) => ({ slug: "colour-tee", qty: 1, colour: i % 2 ? "Black" : "White", size: i < 5 ? "M" : "L" }));
+  const res = await push(CT(lines));
+  eq(res.status, 400, "status");
+  const message = (await res.json()).message;
+  has(message, "at most 10 lines", "says what happened, with the figure");
+  has(message, "0753 181 901", "carries the phone number");
+  lacks(message, "could not be read", "no longer the generic message");
+  eq(pushes.length, 0, "nothing pushed");
+});
+
+await check("V10. a colour switched off AFTER an order was placed: the placed order is untouched and still names it, a new order for it is refused", async () => {
+  const placed = await push(CT([{ slug: "colour-tee", qty: 1, colour: "Black", size: "M" }]));
+  eq(placed.status, 200, "accepted while Black is on");
+  const body = await placed.json();
+  const entry = catalogueEntry("colour-tee");
+  entry.colours.find((c) => c.label === "Black").available = false;
+  try {
+    const stored = await record(body.checkoutRequestId);
+    eq([stored.items[0].colour, stored.items[0].size, stored.items[0].name], ["Black", "M", "Colour tee"], "the stored line is as placed");
+    eq(stored.amount, 1000, "and so is the amount");
+    eq((await push(CT([{ slug: "colour-tee", qty: 1, colour: "Black", size: "M" }]))).status, 400, "a NEW order for Black is refused");
+    /* It still settles: the callback finds the stored order, whatever the catalogue says now. */
+    eq((await hit(callbackBody({ id: body.checkoutRequestId, amount: 1000 }))).status, 200, "callback");
+    eq((await record(body.checkoutRequestId)).status, "paid", "the order settles paid");
+    /* The two screens that describe an order keep a line for it. */
+    const mod = await loadProducts({ photos: [colourPhoto], photoKind: "render", colours: [{ label: "Black", available: false }, { label: "White" }], sizes: [{ label: "M", chestCm: null, lengthCm: null }, { label: "XL", chestCm: null, lengthCm: null, available: false }] });
+    const p = mod.products[0];
+    eq(mod.variantsOf(p).map((v) => v.key), ["guard-tee|White|M"], "the live pages offer only what is on");
+    eq(mod.historicVariantsOf(p).map((v) => v.key).sort(), ["guard-tee|Black|M", "guard-tee|Black|XL", "guard-tee|White|M", "guard-tee|White|XL"], "the order screens carry every option, off or on");
+  } finally {
+    entry.colours.find((c) => c.label === "Black").available = true;
+  }
+});
+
+await check("V11. a required option with nothing available disables ordering, with a reason: every colour off, or every size off", async () => {
+  const sized = [{ label: "M", chestCm: null, lengthCm: null, available: false }];
+  const none = await loadProducts({ colours: [{ label: "Black", available: false }], sizes: [{ label: "M", chestCm: null, lengthCm: null }] });
+  eq(none.noChoiceReason(none.products[0]), "No colour is available at the moment.", "every colour off");
+  const noSize = await loadProducts({ colours: [{ label: "Black" }], sizes: sized });
+  eq(noSize.noChoiceReason(noSize.products[0]), "No size is available at the moment.", "every size off");
+  const legacy = await loadProducts({ sizes: sized });
+  eq(legacy.noChoiceReason(legacy.products[0]), "No size is available at the moment.", "an uncoloured product with every size off");
+  const fine = await loadProducts({ colours: [{ label: "Black" }], sizes: [{ label: "M", chestCm: null, lengthCm: null }] });
+  eq(fine.noChoiceReason(fine.products[0]), null, "something to choose: no reason");
+  const plain = await loadProducts({});
+  eq(plain.noChoiceReason(plain.products[0]), null, "a product with no options: no reason");
+  /* The server agrees with the page: with every colour off, nothing can be ordered. */
+  const entry = catalogueEntry("colour-tee");
+  const was = entry.colours.map((c) => c.available);
+  entry.colours.forEach((c) => (c.available = false));
+  try {
+    eq((await push(CT([{ slug: "colour-tee", qty: 1, colour: "Black", size: "M" }]))).status, 400, "refused with every colour off");
+    eq(pushes.length, 0, "nothing pushed");
+  } finally {
+    entry.colours.forEach((c, i) => (c.available = was[i]));
+  }
 });
 
 /* ================= the KSh 10 test shirt ================= */
