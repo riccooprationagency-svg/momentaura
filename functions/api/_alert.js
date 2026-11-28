@@ -40,6 +40,7 @@
  */
 
 import { imageFor, nameForSlug } from "./_order.js";
+import { planOf } from "./_amounts.js";
 
 const MAX_NAME = 80;
 const MAX_AREA = 80;
@@ -72,9 +73,18 @@ function itemLabel(item) {
   return options.length ? `${name} (${options.join(", ")})` : name;
 }
 
+const ksh = (value) => `KSh ${Number(value || 0).toLocaleString("en-KE")}`;
+
 export function formatAlertMessage(record) {
   const ref = record.reference || "";
-  const total = `KSh ${Number(record.amount || 0).toLocaleString("en-KE")}`;
+  const plan = planOf(record);
+  /* The order's total, which for a deposit order is more than the amount that
+     arrived. A deposit order never prints a bare figure the reader could take for
+     the whole payment: it says "Deposit paid" and what is still owed. */
+  const total = ksh(plan.total);
+  const money = plan.owing
+    ? [`Pickup. Deposit paid: ${ksh(plan.deposit)}`, `Balance due at pickup: ${ksh(plan.balanceDue)}`, `Order total: ${total}`]
+    : [total];
 
   const items = Array.isArray(record.items) ? record.items : [];
   const itemLines = items.map((item) => `${item.qty}x ${itemLabel(item)}`);
@@ -86,7 +96,12 @@ export function formatAlertMessage(record) {
   const county = d.label || d.county || "";
   const area = typeof d.area === "string" ? d.area.trim().slice(0, MAX_AREA) : "";
   const landmark = typeof d.landmark === "string" ? d.landmark.trim().slice(0, MAX_LANDMARK) : "";
-  const delivery = [county, area, landmark].filter(Boolean).join(", ");
+  /* A pickup order has no county, area or landmark: it names the place it is
+     collected from, as it was recorded. */
+  const delivery =
+    plan.mode === "pickup"
+      ? `Pickup: ${(plan.address ?? "").slice(0, MAX_LANDMARK)}`
+      : [county, area, landmark].filter(Boolean).join(", ");
 
   /* SAFARICOM'S RECEIPT, when the callback or the status query supplied one, and
    * never anything else in its place. The store's own reference is not a receipt
@@ -97,7 +112,7 @@ export function formatAlertMessage(record) {
 
   const lines = [
     ref,
-    total,
+    ...money,
     ...(receipt ? [`M-Pesa receipt: ${receipt}`] : []),
     ...itemLines,
     name,
@@ -184,7 +199,7 @@ export function alertPhotos(env, record) {
   return out;
 }
 
-async function sendEmail(env, reference, text) {
+async function sendEmail(env, reference, text, subject) {
   const apiKey = env.ALERT_EMAIL_API_KEY;
   const from = env.ALERT_EMAIL_FROM;
   const to = env.ALERT_EMAIL_TO;
@@ -201,7 +216,7 @@ async function sendEmail(env, reference, text) {
       body: JSON.stringify({
         from,
         to: [to],
-        subject: `Order ${reference} paid`,
+        subject,
         text,
       }),
     });
@@ -228,7 +243,9 @@ export async function sendAlerts(env, record) {
           await sendTelegramPhoto(env, ref, photo.url, photo.caption);
         }
       }),
-      sendEmail(env, ref, message),
+      /* "paid" alone means the whole total arrived, so a deposit order's subject
+         says deposit. */
+      sendEmail(env, ref, message, `Order ${ref} ${planOf(record).owing ? "deposit paid" : "paid"}`),
     ]);
   } catch {
     console.log(JSON.stringify({ at: "alert", reference: record.reference, code: "alert_failed" }));

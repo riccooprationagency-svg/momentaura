@@ -44,6 +44,10 @@
     "facebook": "https://www.facebook.com/profile.php?id=61583976851603",
     "instagram": "https://www.instagram.com/momentaura.9/"
   },
+  "pickup": {
+    "address": "Agro House, First floor, Room 20. Opposite Afya Centre.",
+    "till": null
+  },
   "delivery": {
     "dispatchFrom": "Nairobi",
     "zones": [
@@ -114,7 +118,8 @@
     "afterPayment": {
       "paid": null,
       "leftNairobi": null,
-      "within": null
+      "within": null,
+      "depositPolicy": null
     },
     "returnsWindowDays": null,
     "returnsCondition": null

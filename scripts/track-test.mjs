@@ -507,6 +507,91 @@ await check("KV FAILING NEVER LOCKS A BUYER OUT — the budget fails open", asyn
   eq((await ask(GOOD)).status, 200, "the order is still found");
 });
 
+/* ---------- pickup, and the deposit plan ----------
+ *
+ * The record shape stk.js writes for a pickup order: mode, plan, amountPaid,
+ * balanceDue, and a delivery block that names the pickup and carries the
+ * address. `amount` is what the phone was asked for, so a deposit order's TOTAL
+ * is amount + balanceDue. The word "paid" alone means the whole total arrived,
+ * so a deposit order's breakdown carries the deposit and the balance beside it. */
+
+const ADDRESS = "Agro House, First floor, Room 20. Opposite Afya Centre.";
+const PICKUP_FULL = {
+  items: [{ slug: "crew-tee", qty: 2 }],
+  subtotal: 1300,
+  mode: "pickup",
+  plan: "full",
+  amountPaid: 1300,
+  balanceDue: 0,
+  delivery: { pickup: true, label: "Pickup", address: ADDRESS, fee: 0 },
+  amount: 1300,
+};
+const PICKUP_DEPOSIT = {
+  ...PICKUP_FULL,
+  plan: "deposit",
+  amountPaid: 650,
+  balanceDue: 650,
+  amount: 650,
+  till: "123456",
+};
+
+await check("P1. a pickup order shows where it is collected from, no county, area or delivery, and the full total", async () => {
+  await store(PICKUP_FULL);
+  const body = await (await ask(GOOD)).json();
+  eq(body.breakdown, { pickup: ADDRESS, subtotal: "KSh 1,300", total: "KSh 1,300" }, "breakdown");
+  eq(body.status, "paid", "status");
+});
+
+await check("P2. a DEPOSIT order shows the total, the deposit, the balance and the till: the total is amount + balanceDue, never the deposit alone", async () => {
+  await store(PICKUP_DEPOSIT);
+  const body = await (await ask(GOOD)).json();
+  eq(
+    body.breakdown,
+    { pickup: ADDRESS, subtotal: "KSh 1,300", total: "KSh 1,300", deposit: "KSh 650", balance: "KSh 650", till: "123456" },
+    "breakdown"
+  );
+});
+
+await check("P3. a deposit order's breakdown carries no landmark, no county and nothing the buyer did not already have", async () => {
+  await store({ ...PICKUP_DEPOSIT, delivery: { ...PICKUP_DEPOSIT.delivery, landmark: "should never be sent", area: "nor this" } });
+  const text = await (await ask(GOOD)).text();
+  lacks(text, "should never be sent", "landmark");
+  lacks(text, "nor this", "area");
+  eq(Object.keys(JSON.parse(text).breakdown).includes("county"), false, "no county row on a pickup");
+});
+
+await check("P4. the ready date reuses the delivery lead-time logic, and is worded as a collection date: under `ready`, never `dispatchDate`", async () => {
+  await store({ ...PICKUP_FULL, items: [{ slug: "quick-cap", qty: 1 }], settledAt: Date.UTC(2026, 8, 2) });
+  const body = await (await ask(GOOD)).json();
+  eq(body.breakdown.ready, "Wednesday 9 September", "the same date a delivery order is given");
+  eq("dispatchDate" in body, false, "so the page's \"arriving by\" line cannot appear on a pickup");
+  /* and the delivery order is untouched */
+  /* store() merges onto the record above, so the pickup fields are cleared to be a delivery order */
+  await store({ ...DELIVERED, mode: undefined, plan: undefined, amountPaid: undefined, balanceDue: undefined, items: [{ slug: "quick-cap", qty: 1 }], settledAt: Date.UTC(2026, 8, 2) });
+  const delivered = await (await ask(GOOD)).json();
+  eq(delivered.dispatchDate, "Wednesday 9 September", "delivery still gets dispatchDate");
+  eq("ready" in delivered.breakdown, false, "and no ready key");
+});
+
+await check("P5. no lead time on file means no ready date, as for delivery: nothing is promised", async () => {
+  await store({ ...PICKUP_FULL, settledAt: Date.UTC(2026, 8, 2) });
+  const body = await (await ask(GOOD)).json();
+  eq("ready" in body.breakdown, false, "crew-tee has no lead time");
+});
+
+await check("P6. an order stored before pickup (no mode, plan or balanceDue) tracks exactly as it did", async () => {
+  await store(DELIVERED);
+  const body = await (await ask(GOOD)).json();
+  eq(body.breakdown, { county: "Kirinyaga", area: "Kutus", fee: "KSh 250", subtotal: "KSh 650", total: "KSh 900" }, "breakdown");
+  for (const key of ["deposit", "balance", "till", "pickup", "ready"]) eq(key in body.breakdown, false, `no ${key}`);
+});
+
+await check("P7. a deposit PLAN with nothing left owing (a KSh 1 order) reads as paid in full: no deposit, balance or till lines", async () => {
+  await store({ ...PICKUP_DEPOSIT, amount: 1, amountPaid: 1, balanceDue: 0, subtotal: 1 });
+  const body = await (await ask(GOOD)).json();
+  eq(body.breakdown, { pickup: ADDRESS, subtotal: "KSh 1", total: "KSh 1" }, "breakdown");
+});
+
 console.log("");
 if (failures.length) {
   console.error(`  ${failures.length} failure(s), ${passed} passed:\n`);

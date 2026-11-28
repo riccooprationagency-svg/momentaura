@@ -18,7 +18,7 @@
 
 import catalogue from "../../src/data/products.json";
 import { remaining } from "./_stock.js";
-import { REACH, ZONES } from "./_site.js";
+import { REACH, ZONES, depositOn, pickupAddress } from "./_site.js";
 
 /* Same ceiling the cart applies on read. A request is not the cart, so it is
    restated here rather than assumed. */
@@ -101,6 +101,14 @@ export const MESSAGES = {
   phone: "Enter a Kenyan phone number, like 0712 345 678. M-Pesa sends the prompt to it.",
   email: "That email address does not look right. Leave it blank if you would rather not give one.",
   gone: `One of the items in your order is no longer available. Go back to your order and remove it, or ${REACH}.`,
+  /* No field is named for these three: the checkout has no message slot under the
+     radios, so a named field would be shown nowhere. Without one the cart puts the
+     sentence in the line above the pay button. */
+  way: `That way of receiving the order is not one this shop offers. Choose delivery or pickup and try again, or ${REACH}.`,
+  /* The deposit plan is switched on by the till number in site.json. Until it is
+     there, asking for it is refused with the way forward. */
+  deposit_off: `Paying half now is not available yet. Pay the full amount now, or ${REACH}.`,
+  pickup_off: `Pickup is not available right now. Choose delivery, or ${REACH}.`,
   county: "Choose the county the order is going to.",
   area: "Enter the area or estate the order is going to.",
   landmark: "Enter a landmark a rider can find, like a shop or a stage.",
@@ -108,6 +116,34 @@ export const MESSAGES = {
      enforced. Each colour and size of a product is one line. */
   too_many: `An order can have at most ${MAX_LINES} lines, and each colour and size of a product is one line. Remove some and order the rest separately, or ${REACH} to order in bulk.`,
 };
+
+/* How an order is received and paid for, as ONE field, `way`, so the checkout
+ * cannot post a combination this shop does not offer (a deposit on a delivery).
+ * The server derives `mode` and `plan` from it and records both; a `mode`, `plan`,
+ * `fee`, `deposit` or `pickup` in the request is not destructured and not read.
+ * Absent means delivery, which is what every client before pickup sent. */
+const WAYS = {
+  delivery: { mode: "delivery", plan: "full" },
+  "pickup-full": { mode: "pickup", plan: "full" },
+  "pickup-deposit": { mode: "pickup", plan: "deposit" },
+};
+
+/* { mode, plan } for what the request named, or null for a way this shop does not
+ * offer. Own-property lookup, so "__proto__" and "constructor" are unknown ways.
+ * Exported because /api/promo/check must price the same way the push does. */
+export function wayOf(value) {
+  const wanted = value === undefined || value === null ? "delivery" : value;
+  return typeof wanted === "string" && Object.hasOwn(WAYS, wanted) ? WAYS[wanted] : null;
+}
+
+/* The deposit on a total, in whole KSh: half, rounded UP, so the shop is never
+ * paid less than half and the balance is never the larger share by a shilling. A
+ * total of KSh 1 gives a deposit of 1 and a balance of 0. Never below 1 and never
+ * above the total: Math.ceil of half a positive integer is already both, and the
+ * clamp is the second lock on a figure that goes into a push. */
+export function depositFor(total) {
+  return Math.min(total, Math.max(1, Math.ceil(total / 2)));
+}
 
 /* Order reference. Unambiguous read-aloud alphabet: no O/0, no I/1, no S/5,
  * because this number gets read down a phone line and screenshotted into
@@ -203,6 +239,11 @@ export function readOrder(payload) {
 
   const { items, name, phone, email, county, area, landmark } = payload;
 
+  const way = wayOf(payload.way);
+  if (way === null) return no(400, MESSAGES.way);
+  if (way.plan === "deposit" && !depositOn()) return no(400, MESSAGES.deposit_off);
+  if (way.mode === "pickup" && pickupAddress() === null) return no(400, MESSAGES.pickup_off);
+
   if (!Array.isArray(items) || items.length === 0) return no(400, MESSAGES.empty, "items");
   if (items.length > MAX_LINES) return no(400, MESSAGES.too_many, "items");
 
@@ -225,18 +266,27 @@ export function readOrder(payload) {
 
   /* ---------- where it is going ---------- */
 
-  /* A key from the table, or refused. An unknown key is never priced at zero or
-     at a default: a county this shop has no fee for is one it has not agreed to
-     deliver to. Own-property lookup on a Map, so "__proto__" and friends are
-     simply unknown keys. */
-  const zone = typeof county === "string" ? ZONES.get(county) : undefined;
-  if (!zone) return no(400, MESSAGES.county, "county");
+  /* A PICKUP ORDER IS NOT ASKED WHERE IT IS GOING and nothing the request says
+     about it is read or stored: no county, area or landmark, and no fee. The
+     stored block names the pickup and carries the address from site.json, the
+     one place it is written. A pickup fee is 0 by decision, not by default. */
+  let zone;
+  let cleanArea = null;
+  let cleanLandmark = null;
+  if (way.mode === "delivery") {
+    /* A key from the table, or refused. An unknown key is never priced at zero or
+       at a default: a county this shop has no fee for is one it has not agreed to
+       deliver to. Own-property lookup on a Map, so "__proto__" and friends are
+       simply unknown keys. */
+    zone = typeof county === "string" ? ZONES.get(county) : undefined;
+    if (!zone) return no(400, MESSAGES.county, "county");
 
-  const cleanArea = line(area, MAX_AREA);
-  if (cleanArea === null) return no(400, MESSAGES.area, "area");
+    cleanArea = line(area, MAX_AREA);
+    if (cleanArea === null) return no(400, MESSAGES.area, "area");
 
-  const cleanLandmark = line(landmark, MAX_LANDMARK);
-  if (cleanLandmark === null) return no(400, MESSAGES.landmark, "landmark");
+    cleanLandmark = line(landmark, MAX_LANDMARK);
+    if (cleanLandmark === null) return no(400, MESSAGES.landmark, "landmark");
+  }
 
   /* ---------- re-price from our own catalogue ---------- */
 
@@ -311,7 +361,8 @@ export function readOrder(payload) {
   /* Whole KSh, both halves computed here. A free-delivery county adds 0, and the
      guard below is what stops a zero-amount push ever reaching Daraja however
      the two halves change later. */
-  const total = subtotal + zone.cost;
+  const fee = way.mode === "pickup" ? 0 : zone.cost;
+  const total = subtotal + fee;
   if (!Number.isInteger(total) || total <= 0) return no(400, MESSAGES.empty, "items");
 
   return {
@@ -321,7 +372,12 @@ export function readOrder(payload) {
     msisdn,
     lines,
     subtotal,
-    delivery: { county: zone.key, label: zone.name, area: cleanArea, landmark: cleanLandmark, fee: zone.cost },
+    mode: way.mode,
+    plan: way.plan,
+    delivery:
+      way.mode === "pickup"
+        ? { pickup: true, label: "Pickup", address: pickupAddress(), fee: 0 }
+        : { county: zone.key, label: zone.name, area: cleanArea, landmark: cleanLandmark, fee },
     total,
   };
 }

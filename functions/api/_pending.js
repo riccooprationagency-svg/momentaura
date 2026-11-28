@@ -272,6 +272,10 @@ export async function settle(env, checkoutRequestId, result, context) {
     const paid = {
       ...record,
       status: "paid",
+      /* What arrived: the amount the push asked for and the callback matched. For
+         a deposit order that is the deposit, and the balance stays in
+         `balanceDue`; nothing here claims the whole total came in. */
+      amountPaid: record.amount,
       settledAt: Date.now(),
       receipt: typeof result.receipt === "string" ? result.receipt : null,
       via: result.via,

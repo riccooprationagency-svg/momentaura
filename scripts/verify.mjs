@@ -21,6 +21,7 @@
  *   V17 a product page's thumbnail strip switches with no script
  *   V18 every delivery region states an arrival time, and /checkout names them all
  *   V21 a test product never reaches the sitemap or any listing, and is noindex and not in robots.txt
+ *   V22 the deposit plan is offered on /checkout exactly when site.json pickup.till is set
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -2644,6 +2645,71 @@ if (existsSync(DIST)) {
     if (robots.includes(slug)) fail("V21", `robots.txt names the test product "${slug}" — that publishes it, and hides the noindex from crawlers`);
   }
   console.log(`  V21 test products     ${TEST_SLUGS.length} flagged, none in the sitemap or any listing, each noindex, and none named in robots.txt${found.length ? `, ${found.length} LEAK(S)` : ""}`);
+}
+
+/* ---------- V22 — the deposit plan is on exactly when pickup.till is set ----------
+ *
+ * The owner has not supplied the shop's till number, so the deposit plan ships
+ * built and OFF. The one switch is site.json `pickup.till`. This is the check that
+ * the switch is the only thing: with a till the built /checkout offers the plan and
+ * prints that till, and without one it carries no trace of the plan, so the page can
+ * never invite a buyer to pay half to a number that does not exist, and a till typed
+ * into site.json cannot be forgotten by the template.
+ *
+ * It reads the built page and the data file and nothing else, so it stays true
+ * whichever way the templates are rewritten. The self-test below proves it can fail
+ * in both directions, because a gate that has only ever passed has not been shown to
+ * be able to fail.
+ */
+
+function depositProblems(html, till, address) {
+  const out = [];
+  const offers = /value="?pickup-deposit"?/.test(html);
+  if (!html.includes(address)) out.push("the pickup address from site.json is not on the page");
+  if (till === null) {
+    if (offers) out.push("the deposit option is offered with no till");
+    /* An input tag, not the word: the stylesheet names the attribute in a selector. */
+    if (/<input[^>]*data-half/.test(html)) out.push("the page carries a deposit preview with no till");
+  } else {
+    if (!offers) out.push("a till is set and the deposit option is not offered");
+    if (!html.includes(till)) out.push(`a till is set and "${till}" is not printed`);
+  }
+  return out;
+}
+
+{
+  const address = "Agro House, First floor, Room 20. Opposite Afya Centre.";
+  const cases = [
+    ["no till, no plan", `${address}`, null, null],
+    ["a till and the plan", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", null],
+    ["no till but the plan is offered", `${address} <input value="pickup-deposit">`, null, "the deposit option is offered with no till"],
+    ["no till but a preview remains", `${address} <input data-half="1">`, null, "deposit preview with no till"],
+    ["a till but no plan", `${address}`, "123456", "deposit option is not offered"],
+    ["a till that is not printed", `${address} <input value="pickup-deposit">`, "123456", "is not printed"],
+    ["the address went missing", "nothing", null, "pickup address"],
+  ];
+  let ok = 0;
+  for (const [label, html, till, mustSay] of cases) {
+    const found = depositProblems(html, till, address);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V22", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustSay))) ok++;
+    else fail("V22", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+  }
+  console.log(`  V22 deposit self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+}
+
+if (existsSync(DIST)) {
+  const pickup = JSON.parse(readFileSync(join(SRC, "data", "site.json"), "utf8")).pickup ?? {};
+  const till = typeof pickup.till === "string" ? pickup.till : null;
+  const page = join(DIST, "checkout", "index.html");
+  if (!existsSync(page)) fail("V22", "dist/checkout/index.html was not built");
+  else {
+    const found = depositProblems(readFileSync(page, "utf8"), till, pickup.address ?? "");
+    for (const message of found) fail("V22", `/checkout: ${message}`);
+    console.log(`  V22 deposit plan      ${till === null ? "OFF (pickup.till is null)" : `ON (till ${till})`}, /checkout agrees${found.length ? `, ${found.length} PROBLEM(S)` : ""}`);
+  }
 }
 
 /* ---------- report ---------- */

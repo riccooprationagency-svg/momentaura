@@ -41,6 +41,13 @@ export interface Zone {
 }
 
 export interface Site {
+  /* Where an order is collected, and the till the balance of a deposit order is
+   * paid to. `till` is null until the owner supplies it, and that one value is
+   * what switches the deposit plan on: see depositOn(). */
+  pickup?: {
+    address: string;
+    till: string | null;
+  };
   /* The origin the site is served from, with scheme and no trailing slash —
    * "https://example.co.ke". It is the one fact here that cannot fail toward an
    * omission on the page alone: canonical URLs, the sitemap and Open Graph are
@@ -107,6 +114,8 @@ export interface Site {
       leftNairobi: Channel | null;
       /** How soon after payment the first message comes, in Ric's words, or null for not stated. */
       within: string | null;
+      /** What happens to a deposit when the buyer does not collect, in Ric's words. null until he decides, and a null renders nothing. */
+      depositPolicy?: string | null;
     };
     /* When an order goes out. Ric's words; the build throws if the rule does
      * not mention the cut-off. Optional as a block, both-or-neither with
@@ -660,3 +669,64 @@ export const pickupRows = (): { label: string; value: string }[] => [
   ...(PICKUP.hours === null ? [] : [{ label: "Hours", value: PICKUP.hours }]),
   { label: "Phone", value: phoneDisplay() },
 ];
+
+/* ---------- collecting an order, and paying half now ----------
+ *
+ * `pickup.address` is the one string every surface prints and the server stores
+ * on a pickup order. It is checked against the pick-up docket above, which
+ * prints the same place as separate rows on /delivery and /contact: two copies
+ * of an address that drift apart are a buyer sent to the wrong door, so the build
+ * refuses a disagreement rather than trusting two files to stay in step.
+ *
+ * `pickup.till` IS THE SWITCH FOR THE DEPOSIT PLAN, and the only one. While it is
+ * null the checkout does not offer "pay half now" and the server refuses it. Set
+ * it to the shop's M-Pesa till number and the plan is on; nothing else changes.
+ * A till is digits only, five to seven of them, so a number typed with a space or
+ * a letter stops the build instead of reaching a buyer's phone as an instruction.
+ *
+ * `afterPayment.depositPolicy` is what happens to a deposit that is never
+ * collected. The owner has not decided, so it is null, and a null renders
+ * nothing: a sentence about refunds or forfeits that nobody has agreed to is a
+ * promise the shop has not made.
+ */
+export const TILL = /^\d{5,7}$/;
+
+export const pickupAddress = (): string => {
+  const address = site.pickup?.address;
+  if (typeof address !== "string" || address.trim() === "" || address !== address.trim()) {
+    throw new Error("site.json pickup.address: required, a trimmed non-empty string");
+  }
+  return address;
+};
+
+/** The till number, or null while there is none. */
+export const pickupTill = (): string | null => {
+  const till = site.pickup?.till ?? null;
+  if (till === null) return null;
+  if (typeof till !== "string" || !TILL.test(till)) {
+    throw new Error(`site.json pickup.till "${till}": five to seven digits, or null`);
+  }
+  return till;
+};
+
+/** Whether the deposit plan is offered. True exactly when pickup.till is set. */
+export const depositOn = (): boolean => pickupTill() !== null;
+
+/** What happens to an uncollected deposit, or null while undecided. Print only when non-null. */
+export const depositPolicy = (): string | null => {
+  const policy = site.delivery.afterPayment?.depositPolicy ?? null;
+  if (policy === null) return null;
+  if (typeof policy !== "string" || policy.trim() === "" || policy.includes("!")) {
+    throw new Error("site.json delivery.afterPayment.depositPolicy: a sentence with no exclamation mark, or null");
+  }
+  return policy.trim();
+};
+
+{
+  const where = `${PICKUP.building}, ${PICKUP.floor}, ${PICKUP.room}. ${PICKUP.landmark}.`;
+  if (pickupAddress() !== where) {
+    throw new Error(`site.json pickup.address "${pickupAddress()}" disagrees with the pick-up docket "${where}"`);
+  }
+  pickupTill();
+  depositPolicy();
+}

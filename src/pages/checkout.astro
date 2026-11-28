@@ -43,7 +43,18 @@ const rows = products.flatMap((product) => variantsOf(product).map((variant) => 
 import { GATEWAY_NAME } from "../../functions/api/_daraja.js";
 import { MAX_AREA, MAX_LANDMARK } from "../../functions/api/_order.js";
 import { REACH } from "../../functions/api/_site.js";
-import { dispatchRule, timingGroups, listJoin } from "../lib/site";
+import { dispatchRule, timingGroups, listJoin, pickupAddress, pickupTill, depositOn, depositPolicy } from "../lib/site";
+
+/* THE WAY IT IS RECEIVED. Three radios, one field, `way`: delivery, pickup paid in
+   full, and pickup paid half now. The deposit option exists only when site.json
+   pickup.till is set (depositOn()), and the server refuses it without one. The
+   address and till are printed from site.json and nowhere else. The cart reads
+   the chosen radio's data-fee, data-half and data-pay to preview the total and
+   word the button; the server reads only its value and prices the order itself. */
+const address = pickupAddress();
+const till = pickupTill();
+const deposit = depositOn();
+const policy = depositPolicy();
 
 /* The dispatch rule and arrival times, stated once under the county field.
    STATIC: it does not change when a county is chosen, because a per-county line
@@ -75,7 +86,7 @@ const groups = timingGroups();
 
       <div class="checkout__grid" data-order-live hidden>
         <form class="checkout__form" id="checkout-form" data-checkout-form novalidate>
-          <h2 class="checkout__sub">Where it is going</h2>
+          <h2 class="checkout__sub">Who it is for</h2>
 
           <Field
             name="name"
@@ -105,47 +116,92 @@ const groups = timingGroups();
           />
 
           <!--
-            Where it is physically going. The county is a native <select> of the
-            fee table's keys, each label carrying its fee, so the figure is in
-            front of the buyer before they choose and with JavaScript off. The
-            server prices delivery from the key it posts and nothing else.
-            Lengths match what functions/api/_order.js accepts.
+            How the order is received. Native radios, no script draws them, and the
+            form posts the chosen one as `way` with the rest of its fields. Delivery
+            is the default, as it was before pickup existed.
+
+            The pickup point is stated here, always, rather than revealed by a
+            choice: it is a fact a buyer weighs BEFORE choosing, and a line that
+            only appeared after picking pickup would hide the thing the choice
+            turns on. Prose in Archivo; nothing here is a status, so no accent.
           -->
-          <Field
-            name="county"
-            label="County"
-            select
-            required
-            hint="The delivery fee is per order, not per item. All fees are on the delivery page."
-          >
-            <CountyOptions />
-          </Field>
+          <fieldset class="way">
+            <legend class="checkout__sub">Delivery or pickup</legend>
+            <label class="way__option">
+              <input type="radio" name="way" value="delivery" data-pay={`Pay with ${GATEWAY_NAME}`} checked />
+              <span>Delivery</span>
+            </label>
+            <label class="way__option">
+              <input type="radio" name="way" value="pickup-full" data-fee="0" data-pay={`Pay with ${GATEWAY_NAME}`} />
+              <span>Pickup, pay in full now</span>
+            </label>
+            {
+              deposit && (
+                <label class="way__option">
+                  <input type="radio" name="way" value="pickup-deposit" data-fee="0" data-half="1" data-pay={`Pay deposit with ${GATEWAY_NAME}`} />
+                  <span>Pickup, pay half now and the rest at pickup</span>
+                </label>
+              )
+            }
+            <p class="way__note">
+              Pickup is in Nairobi: {address} Pickup costs nothing. Collection time is confirmed by phone or WhatsApp.
+            </p>
+            {
+              deposit && (
+                <p class="way__note">
+                  With the half-now option, the other half is paid to till number <span class="way__till">{till}</span> when you collect.
+                </p>
+              )
+            }
+            {policy !== null && <p class="way__note">{policy}</p>}
+          </fieldset>
 
-          {
-            rule !== null && groups.length > 0 && (
-              <p class="checkout__timing" data-timing-summary>
-                {rule.rule} Working days are {rule.workingDays}.{" "}
-                {groups.map(({ regions, sentence }) => `${listJoin(regions)}: ${sentence[0].toLowerCase()}${sentence.slice(1)}`).join(" ")}
-              </p>
-            )
-          }
+          <!--
+            Where it is physically going. Hidden, with its fields, when a pickup is
+            chosen: a pickup has no county, area or landmark, and the server reads
+            none of them for one. The county is a native <select> of the fee
+            table's keys, each label carrying its fee, so the figure is in front of
+            the buyer before they choose and with JavaScript off. The server prices
+            delivery from the key it posts and nothing else. Lengths match what
+            functions/api/_order.js accepts.
+          -->
+          <div class="checkout__delivery">
+            <Field
+              name="county"
+              label="County"
+              select
+              required
+              hint="The delivery fee is per order, not per item. All fees are on the delivery page."
+            >
+              <CountyOptions />
+            </Field>
 
-          <Field
-            name="area"
-            label="Area or estate"
-            autocomplete="address-level3"
-            maxlength={MAX_AREA}
-            required
-            hint="Like Kilimani, or Kahawa Sukari."
-          />
+            {
+              rule !== null && groups.length > 0 && (
+                <p class="checkout__timing" data-timing-summary>
+                  {rule.rule} Working days are {rule.workingDays}.{" "}
+                  {groups.map(({ regions, sentence }) => `${listJoin(regions)}: ${sentence[0].toLowerCase()}${sentence.slice(1)}`).join(" ")}
+                </p>
+              )
+            }
 
-          <Field
-            name="landmark"
-            label="Landmark"
-            maxlength={MAX_LANDMARK}
-            required
-            hint="A place a rider can find, e.g. a shop or stage."
-          />
+            <Field
+              name="area"
+              label="Area or estate"
+              autocomplete="address-level3"
+              maxlength={MAX_AREA}
+              required
+              hint="Like Kilimani, or Kahawa Sukari."
+            />
+
+            <Field
+              name="landmark"
+              label="Landmark"
+              maxlength={MAX_LANDMARK}
+              required
+              hint="A place a rider can find, e.g. a shop or stage."
+            />
+          </div>
 
           <!--
             Optional. name="promo" is what makes the pay button send it: the cart
@@ -274,14 +330,31 @@ const groups = timingGroups();
           <p class="summary__row" data-promo hidden>
             <span class="summary__total-label">Promo code <span data-promo-code></span> applied</span>
           </p>
+          <!-- The label follows the choice: "Delivery" for delivery, "Pickup" for a
+               pickup, whose value the cart sets to Free. Both are written here and
+               the chosen one is shown by CSS. -->
           <p class="summary__row">
-            <span class="summary__total-label">Delivery</span>
+            <span class="summary__total-label">
+              <span class="summary__for-delivery">Delivery</span>
+              <span class="summary__for-pickup">Pickup</span>
+            </span>
             <span class="summary__total-value" data-order-fee>Choose a county</span>
           </p>
           <p class="summary__total">
             <span class="summary__total-label">Total</span>
             <span class="summary__total-value" data-order-due>Choose a county</span>
           </p>
+          <!-- Only with the half-now option chosen. Archivo prose, the figures in
+               mono: the balance amount, "to till number", then the till number.
+               The amount is the cart's: the floor of half the total, which with
+               the deposit on the button (half, rounded up) makes the total. -->
+          {
+            deposit && (
+              <p class="summary__balance">
+                Balance due at pickup: <span class="summary__mono" data-order-balance>KSh 0</span> to till number <span class="summary__mono">{till}</span>
+              </p>
+            )
+          }
 
           <p class="summary__terms">
             Dispatched from Nairobi. Delivery fees and how payment works are on the <a
@@ -346,6 +419,90 @@ const groups = timingGroups();
   .checkout__form {
     display: grid;
     gap: var(--s-28);
+  }
+
+  /* The way it is received. Native radios in a fieldset, each in a full thumb-sized
+     target, laid out like the colour swatches on a product page. The notes under
+     them are prose: Archivo at body-sm, muted. The till is a figure, so it is mono. */
+  .way {
+    display: grid;
+    gap: var(--s-8);
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    max-width: var(--measure);
+  }
+
+  .way .checkout__sub {
+    padding: 0;
+    margin-block-end: var(--s-8);
+  }
+
+  .way__option {
+    display: flex;
+    align-items: center;
+    gap: var(--s-8);
+    min-height: var(--tap-target);
+    font-size: var(--t-body-sm);
+    cursor: pointer;
+  }
+
+  .way__option input {
+    width: var(--s-16);
+    height: var(--s-16);
+    margin: 0;
+    accent-color: var(--fg);
+  }
+
+  .way__note {
+    color: var(--fg-muted);
+    font-size: var(--t-body-sm);
+  }
+
+  .way__till,
+  .summary__mono {
+    font-family: var(--font-mono);
+    letter-spacing: var(--tr-docket);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .checkout__delivery {
+    display: grid;
+    gap: var(--s-28);
+  }
+
+  /* A pickup has no county, area or landmark, so the group is gone while one is
+     chosen: display none takes the fields out of the tab order too. The server
+     reads none of them for a pickup, so a browser without :has() that still shows
+     them costs nothing but a few fields nobody needs. */
+  .checkout:has(input[name="way"][value^="pickup"]:checked) .checkout__delivery {
+    display: none;
+  }
+
+  /* The fee row names what it is: Delivery, or Pickup. */
+  .summary__for-pickup {
+    display: none;
+  }
+
+  .checkout:has(input[name="way"][value^="pickup"]:checked) .summary__for-delivery {
+    display: none;
+  }
+
+  .checkout:has(input[name="way"][value^="pickup"]:checked) .summary__for-pickup {
+    display: inline;
+  }
+
+  /* The balance instruction exists only with the half-now option chosen. */
+  .summary__balance {
+    display: none;
+    margin-block-start: var(--s-12);
+    max-width: var(--measure);
+    font-size: var(--t-body-sm);
+  }
+
+  .checkout:has(input[name="way"][data-half]:checked) .summary__balance {
+    display: block;
   }
 
   /* Prose. It is the sentence that stops the redirect being a surprise, so it

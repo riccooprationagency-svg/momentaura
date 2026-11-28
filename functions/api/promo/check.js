@@ -51,7 +51,7 @@
  */
 
 import catalogue from "../../../src/data/products.json";
-import { MAX_LINES, MAX_QTY } from "../_order.js";
+import { MAX_LINES, MAX_QTY, wayOf } from "../_order.js";
 import { discountFor, resolvePromo } from "../_promo.js";
 import { REACH, Reach, ZONES } from "../_site.js";
 
@@ -122,6 +122,12 @@ export async function onRequest({ request, env }) {
   const discount = promo.ok ? discountFor(subtotal, promo.record) : null;
   if (discount === null) return json(200, { ok: false, message: REFUSED });
 
+  /* A pickup order has no delivery to add: its fee is 0, whatever county the
+     request also carries. The total is the ORDER's total; the page halves it
+     itself for a deposit, and the push computes the real figure again. */
+  if (wayOf(payload.way)?.mode === "pickup") {
+    return json(200, { ok: true, code: promo.code, total: subtotal - discount });
+  }
   const zone = typeof payload.county === "string" ? ZONES.get(payload.county) : undefined;
   return json(200, zone ? { ok: true, code: promo.code, total: subtotal - discount + zone.cost } : { ok: true, code: promo.code });
 }

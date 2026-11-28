@@ -32,7 +32,7 @@
  */
 
 import catalogue from "../../src/data/products.json";
-import { amounts } from "./_amounts.js";
+import { amounts, planOf } from "./_amounts.js";
 import { msisdnFrom } from "./_order.js";
 import { ELSEWHERE, REACH } from "./_site.js";
 import { getPending, refKey } from "./_pending.js";
@@ -128,14 +128,16 @@ function dispatchDate(record) {
  * reference read aloud or screenshotted, plus a phone number, should not be
  * enough to learn exactly where somebody's front gate is. County and area are
  * what a buyer needs to recognise their own order. */
-function breakdown(record) {
+function breakdown(record, ready) {
   const out = {};
   const d = record.delivery;
-  if (d && typeof d === "object") {
+  /* A pickup order has no county or area: amounts() carries the place it is
+     collected from instead, and the date goes under `ready`. */
+  if (planOf(record).mode === "delivery" && d && typeof d === "object") {
     if (typeof d.label === "string") out.county = d.label;
     if (typeof d.area === "string") out.area = d.area;
   }
-  return { ...out, ...amounts(record) };
+  return { ...out, ...amounts(record), ...(ready ? { ready } : {}) };
 }
 
 const json = (status, body, extra) =>
@@ -230,6 +232,13 @@ export async function onRequest({ request, env }) {
      nothing to render and omits the element — the same rule the page follows for
      every other fact that does not exist. */
   const dispatch = dispatchDate(record);
+  /* The SAME date, worded for the order it is. A delivery order is told when it
+     arrives; a pickup order is told when it can be collected from. The lead time
+     is one figure per product and the code has no way to split production from
+     transit (a Nairobi order has no transit to split), so the collection date is
+     the delivery date and is never earlier. Under `ready` in the breakdown, not
+     `dispatchDate`, so the page's "arriving by" line cannot show on a pickup. */
+  const pickup = planOf(record).mode === "pickup";
 
   return json(200, {
     reference: record.reference,
@@ -247,7 +256,7 @@ export async function onRequest({ request, env }) {
           ...(typeof size === "string" ? { size } : {}),
         }))
       : [],
-    breakdown: breakdown(record),
-    ...(dispatch ? { dispatchDate: dispatch } : {}),
+    breakdown: breakdown(record, pickup ? dispatch : null),
+    ...(dispatch && !pickup ? { dispatchDate: dispatch } : {}),
   });
 }

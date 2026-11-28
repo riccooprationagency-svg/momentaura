@@ -1357,6 +1357,137 @@ async function settleOrder({ env = PHOTO_ENV, items, receipt, ref, state = "paid
   eq(telegramCalls.length, 1, "no picture for a product with none");
 }
 
+/* ================= pickup, and the deposit plan ================= */
+
+console.log("\n  Pickup and deposit orders: the alert and the admin list\n");
+
+const PICKUP_ADDRESS = "Agro House, First floor, Room 20. Opposite Afya Centre.";
+const PICKUP_BLOCK = { pickup: true, label: "Pickup", address: PICKUP_ADDRESS, fee: 0 };
+const DEPOSIT_RECORD = { amount: 1005, mode: "pickup", plan: "deposit", amountPaid: 0, balanceDue: 1005, till: "123456", delivery: PICKUP_BLOCK };
+const ONE_TEE = [{ slug: "crew-tee", qty: 3, name: "Crew tee", unitPrice: 670 }];
+
+/* 27. A DEPOSIT ORDER'S ALERT names pickup, deposit paid and balance due, and never a bare figure that reads as the whole payment */
+{
+  telegramCalls = [];
+  emailCalls = [];
+  await settleOrder({ ref: "MA-DEPO-0001", receipt: "RGXDEPOSIT", items: ONE_TEE, record: DEPOSIT_RECORD });
+  const text = telegramCalls[0].body.text;
+  const lines = text.split("\n");
+  eq(lines[0], "MA-DEPO-0001", "reference is still first");
+  contains(lines[1], "Pickup", "names pickup");
+  contains(lines[1], "Deposit paid: KSh 1,005", "names the deposit");
+  eq(lines[2], "Balance due at pickup: KSh 1,005", "names the balance due");
+  eq(lines[3], "Order total: KSh 2,010", "and the order's total, labelled as the order's");
+  contains(text, `Pickup: ${PICKUP_ADDRESS}`, "says where it is collected from");
+  lacks(text, "Nairobi CBD", "no delivery county");
+  lacks(text, "Opposite the post office", "no delivery landmark");
+  eq(lines.includes("KSh 2,010"), false, "no bare total line that could be read as everything paid");
+  eq(emailCalls[0].body.subject, "Order MA-DEPO-0001 deposit paid", "the email subject says deposit");
+}
+
+/* 28. A pickup order paid in full: the total, and the place, and a plain "paid" subject */
+{
+  telegramCalls = [];
+  emailCalls = [];
+  await settleOrder({
+    ref: "MA-PICK-0002",
+    items: ONE_TEE,
+    record: { amount: 2010, mode: "pickup", plan: "full", amountPaid: 0, balanceDue: 0, delivery: PICKUP_BLOCK },
+  });
+  const text = telegramCalls[0].body.text;
+  const lines = text.split("\n");
+  eq(lines[1], "KSh 2,010", "the total");
+  contains(text, `Pickup: ${PICKUP_ADDRESS}`, "the place");
+  lacks(text, "Deposit", "no deposit wording on a full payment");
+  lacks(text, "Balance", "no balance wording on a full payment");
+  eq(emailCalls[0].body.subject, "Order MA-PICK-0002 paid", "the subject");
+}
+
+/* 29. The record the settle wrote carries amountPaid, and an old record settles without the new fields */
+{
+  const res = await settleOrder({ ref: "MA-PAID-0003", items: ONE_TEE, record: DEPOSIT_RECORD });
+  eq(res.record.amountPaid, 1005, "amountPaid is what arrived: the deposit");
+  eq(res.record.balanceDue, 1005, "the balance stays owing");
+  eq(res.record.status, "paid", "settled by the one path");
+  telegramCalls = [];
+  emailCalls = [];
+  const old = await settleOrder({ ref: "MA-OLDR-0004", items: ONE_TEE });
+  eq(old.record.status, "paid", "an old record settles");
+  const text = telegramCalls[0].text ?? telegramCalls[0].body.text;
+  contains(text, "KSh 2,010", "and alerts as before");
+  contains(text, "Nairobi CBD, Moi Avenue, Opposite the post office", "to its delivery address");
+  lacks(text, "Pickup", "no pickup wording on an old record");
+  eq(emailCalls[0].body.subject, "Order MA-OLDR-0004 paid", "subject as before");
+}
+
+/* 30. THE ADMIN PAGE lists a deposit order with its plan and balance, and escapes what it prints */
+{
+  const testKv = createMockKv();
+  const deposit = {
+    reference: "MA-ADEP-0001",
+    status: "paid",
+    amount: 650,
+    mode: "pickup",
+    plan: "deposit",
+    amountPaid: 650,
+    balanceDue: 650,
+    till: "123456",
+    createdAt: 30000,
+    items: [{ slug: "crew-tee", qty: 2 }],
+    name: "Depo Buyer",
+    msisdn: "254733333333",
+    delivery: { ...PICKUP_BLOCK, address: "Agro House <b>First</b> floor" },
+  };
+  const full = {
+    reference: "MA-AFUL-0002",
+    status: "paid",
+    amount: 1300,
+    mode: "pickup",
+    plan: "full",
+    amountPaid: 1300,
+    balanceDue: 0,
+    createdAt: 20000,
+    items: [{ slug: "crew-tee", qty: 2 }],
+    name: "Full Buyer",
+    msisdn: "254744444444",
+    delivery: PICKUP_BLOCK,
+  };
+  const legacy = {
+    reference: "MA-ALEG-0003",
+    status: "paid",
+    amount: 900,
+    createdAt: 10000,
+    items: [{ slug: "crew-tee", qty: 1 }],
+    name: "Legacy Buyer",
+    msisdn: "254755555555",
+    delivery: { county: "kirinyaga", label: "Kirinyaga", area: "Kutus", landmark: "Green kiosk", fee: 250 },
+  };
+  for (const order of [deposit, full, legacy]) {
+    await testKv.put(refKey(order.reference), order);
+    await testKv.put(paidIndexKey(order.createdAt, order.reference), order.reference);
+  }
+  const res = await runAdmin(await makeToken(), defaultEnv(testKv));
+  eq(res.status, 200, "listing");
+  const body = await res.text();
+  const article = (ref) => body.slice(body.indexOf(ref), body.indexOf("</article>", body.indexOf(ref)));
+  const a = article("MA-ADEP-0001");
+  contains(a, "Deposit paid: KSh 650", "the deposit order says deposit paid");
+  contains(a, "Balance due at pickup: KSh 650", "and the balance due");
+  contains(a, "Order total: KSh 1,300", "and the order's total, labelled");
+  contains(a, "Pickup: Agro House &lt;b&gt;First&lt;/b&gt; floor", "the place, escaped");
+  lacks(a, "<b>First</b>", "nothing from the record reaches the page as markup");
+  const f = article("MA-AFUL-0002");
+  contains(f, "KSh 1,300", "a full pickup shows its total");
+  lacks(f, "Deposit", "no deposit wording on a full payment");
+  lacks(f, "Balance", "no balance wording on a full payment");
+  contains(f, `Pickup: ${PICKUP_ADDRESS}`, "and its place");
+  const l = article("MA-ALEG-0003");
+  contains(l, "KSh 900", "a record from before pickup renders");
+  contains(l, "Kirinyaga, Kutus, Green kiosk", "with its delivery address");
+  lacks(l, "Deposit", "and no plan wording");
+  lacks(l, "undefined", "and nothing undefined");
+}
+
 /* Restore fetch */
 globalThis.fetch = originalFetch;
 

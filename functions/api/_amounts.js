@@ -25,12 +25,53 @@
  * either; the format is one line and the comment is the link between them. */
 const money = (value) => `KSh ${value.toLocaleString("en-KE")}`;
 
+/* How an order was received and paid for, read off the stored record.
+ *
+ * ONE READER, because four surfaces ask (the status answer, /api/track, the alert
+ * and the admin page) and a record written before pickup existed has none of the
+ * fields. It carries no `mode`, `plan` or `balanceDue`, and reads as delivery,
+ * paid in full, nothing owed. Nothing may throw or print "undefined" on one.
+ *
+ * `owing` is the one test for "this is a deposit order": a deposit PLAN with a
+ * balance still to collect. A plan of "deposit" on an order of KSh 1 has a
+ * deposit of 1 and a balance of 0, so the whole total did arrive and it reads as
+ * paid in full. The word "paid" on its own only ever means the whole total.
+ *
+ * `amount` is what the phone was asked for, so the ORDER's total is amount plus
+ * what is owed. For a full order that is `amount`, as it always was. */
+export function planOf(record) {
+  const pickup = record.mode === "pickup";
+  const balanceDue = pickup && record.plan === "deposit" && Number.isInteger(record.balanceDue) && record.balanceDue > 0 ? record.balanceDue : 0;
+  const amount = Number.isInteger(record.amount) ? record.amount : 0;
+  return {
+    mode: pickup ? "pickup" : "delivery",
+    owing: balanceDue > 0,
+    balanceDue,
+    deposit: amount,
+    total: amount + balanceDue,
+    till: typeof record.till === "string" && record.till ? record.till : null,
+    address: pickup && typeof record.delivery?.address === "string" && record.delivery.address ? record.delivery.address : null,
+  };
+}
+
 export function amounts(record) {
   const out = {};
+  const plan = planOf(record);
   const fee = record.delivery && record.delivery.fee;
-  if (Number.isInteger(fee)) out.fee = fee === 0 ? "Free" : money(fee);
+  /* A pickup order has no delivery line. It has the place it is collected from,
+   * as it was recorded, and for a deposit order the deposit, the balance and the
+   * till the balance goes to. All four are the stored record's, never today's
+   * site.json: a till changed later must not change what an old buyer was told. */
+  if (plan.mode === "pickup") {
+    if (plan.address !== null) out.pickup = plan.address;
+  } else if (Number.isInteger(fee)) out.fee = fee === 0 ? "Free" : money(fee);
   if (Number.isInteger(record.subtotal)) out.subtotal = money(record.subtotal);
-  if (Number.isInteger(record.amount)) out.total = money(record.amount);
+  if (Number.isInteger(record.amount)) out.total = money(plan.total);
+  if (plan.owing) {
+    out.deposit = money(plan.deposit);
+    out.balance = money(plan.balanceDue);
+    if (plan.till !== null) out.till = plan.till;
+  }
 
   /* The code, as the order recorded it — never looked up again. Present only on
    * an order that used one, so an order without one answers with exactly the keys
