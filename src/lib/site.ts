@@ -678,9 +678,10 @@ export const pickupRows = (): { label: string; value: string }[] => [
  * of an address that drift apart are a buyer sent to the wrong door, so the build
  * refuses a disagreement rather than trusting two files to stay in step.
  *
- * `pickup.till` IS THE SWITCH FOR THE DEPOSIT PLAN, and the only one. While it is
- * null the checkout does not offer "pay half now" and the server refuses it. Set
- * it to the shop's M-Pesa till number and the plan is on; nothing else changes.
+ * TWO VALUES SWITCH THE DEPOSIT PLAN ON: `pickup.till` and
+ * `delivery.afterPayment.depositPolicy`. While either is null the checkout does
+ * not offer "pay half now" and the server refuses it, and the build refuses a till
+ * with no policy (below), so the plan can never open with its terms unstated.
  * A till is digits only, five to seven of them, so a number typed with a space or
  * a letter stops the build instead of reaching a buyer's phone as an instruction.
  *
@@ -709,8 +710,8 @@ export const pickupTill = (): string | null => {
   return till;
 };
 
-/** Whether the deposit plan is offered. True exactly when pickup.till is set. */
-export const depositOn = (): boolean => pickupTill() !== null;
+/** Whether the deposit plan is offered: pickup.till AND afterPayment.depositPolicy are both set. */
+export const depositOn = (): boolean => pickupTill() !== null && depositPolicy() !== null;
 
 /** What happens to an uncollected deposit, or null while undecided. Print only when non-null. */
 export const depositPolicy = (): string | null => {
@@ -729,4 +730,16 @@ export const depositPolicy = (): string | null => {
   }
   pickupTill();
   depositPolicy();
+  /* TWO VALUES TURN THE DEPOSIT PLAN ON, and the build refuses one without the
+     other. A till is an instruction to pay half now and the rest at a till; what
+     happens to that half when the buyer never collects is the one question a
+     suspicious buyer asks first, and the owner has not answered it. Setting
+     pickup.till while delivery.afterPayment.depositPolicy is null would open the
+     plan with the answer missing, so it stops the build. */
+  if (pickupTill() !== null && depositPolicy() === null) {
+    throw new Error(
+      "site.json pickup.till is set but delivery.afterPayment.depositPolicy is null: the deposit plan needs " +
+        "both. State what happens to a deposit that is not collected, or leave the till null"
+    );
+  }
 }

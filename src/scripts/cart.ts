@@ -194,7 +194,7 @@ function paintAdded(): void {
   addedCount.textContent = `${qty}`;
   /* The verb is kept through the flow. CLAUDE.md: "Add to order" becomes
    * "Added to order" — never "In cart", never a tick. */
-  addButton.textContent = qty ? "Added to order" : "Add to order";
+  addButton.textContent = `Add${qty ? "ed" : ""} to order`;
 }
 
 if (addButton) {
@@ -204,10 +204,7 @@ if (addButton) {
      * from this codebase deliberately, because it suppressed the not-allowed
      * cursor while leaving the keyboard path wide open. Without this branch a
      * disabled "Add to order" adds to the order, on click and on Enter. */
-    if (isOff(addButton)) {
-      event.preventDefault();
-      return;
-    }
+    if (isOff(addButton)) return event.preventDefault();
 
     /* A size is part of the line, so it has to be chosen before there is one. */
     if (sizePick && !sizePick.value) return setFieldError("size", addButton.dataset.pick ?? "");
@@ -279,9 +276,9 @@ let seq = 0;
  * Button.astro already encodes for the build-time case, applied at runtime. */
 const checkoutHref = checkout?.getAttribute("href");
 
-const text = (selector: string, value: string, root: ParentNode = document): void => {
+const text = (selector: string, value: string | number, root: ParentNode = document): void => {
   const node = q(selector, root);
-  if (node) node.textContent = value;
+  if (node) node.textContent = value as string;
 };
 
 /* A list of {slug, qty} into the map the painters take. Both callers get one
@@ -328,7 +325,7 @@ function paintLines(quantities: Order): HTMLElement[] {
 
     const sum = +line.dataset.price! * qty;
     total += sum;
-    text("[data-qty]", `${qty}`, line);
+    text("[data-qty]", qty, line);
     text("[data-line-total]", money(sum), line);
   }
 
@@ -351,26 +348,31 @@ function paintLines(quantities: Order): HTMLElement[] {
    * the way's name and prices the order itself. */
   const way = picked();
   const fee = way?.dataset.fee ?? county?.selectedOptions[0]?.dataset.fee;
-  if (fee) {
-    /* With a code, the server's total for this county or pickup; without one,
-     * the items and the fee. */
-    const due = promo?.total ?? total + +fee;
-    /* What is left to pay at pickup: half the total rounded DOWN for a deposit
-     * (>> 1 is floor for a whole number of shillings), so the deposit is the
-     * half rounded UP, as the server computes it, and nothing for a full payment. */
-    const rest = way?.dataset.half ? due >> 1 : 0;
-    text("[data-order-fee]", +fee ? money(+fee) : "Free");
-    text("[data-order-due]", money(due));
-    /* What is paid now is on the button, so the summary adds only what is left. */
-    text("[data-order-balance]", money(rest));
-    /* Not while a submit is in flight: the button is saying "Sending the
-     * payment prompt" then, and send() restores the label it captured, so the
-     * submit handler repaints after every restore instead (below). Without
-     * both halves, a county changed mid-request left the button promising the
-     * old total next to a summary showing the new one. */
-    if (submitButton && !isOff(submitButton)) {
-      submitButton.textContent = `${(way ?? submitButton).dataset.pay} — ${money(due - rest)}`;
-    }
+  /* What the order comes to, or null while no fee is known (a delivery with no
+   * county yet). With a code, the server's total for this county or pickup;
+   * without one, the items and the fee. */
+  const due = fee == null ? null : (promo?.total ?? total + +fee);
+  /* What is left to pay at pickup: half the total rounded DOWN for a deposit
+   * (>> 1 is floor for a whole number of shillings), so the deposit is the
+   * half rounded UP, as the server computes it, and nothing for a full payment. */
+  const rest = due && way?.dataset.half ? due >> 1 : 0;
+  /* ALWAYS PAINTED, in the unknown state too. Painting only when a fee was known
+   * left a pickup's "Free", its total and its button on screen after the buyer
+   * went back to delivery with no county chosen. With no fee the lines say what
+   * the page said before anything was chosen, and the button returns to the
+   * checked radio's own wording with no figure. */
+  const ask = "Choose a county";
+  text("[data-order-fee]", due == null ? ask : +fee! ? money(+fee!) : "Free");
+  text("[data-order-due]", due == null ? ask : money(due));
+  /* What is paid now is on the button, so the summary adds only what is left. */
+  text("[data-order-balance]", money(rest));
+  /* Not while a submit is in flight: the button is saying "Sending the
+   * payment prompt" then, and send() restores the label it captured, so the
+   * submit handler repaints after every restore instead (below). Without
+   * both halves, a county changed mid-request left the button promising the
+   * old total next to a summary showing the new one. */
+  if (submitButton && !isOff(submitButton)) {
+    submitButton.textContent = (way ?? submitButton).dataset.pay + (due == null ? "" : ` — ${money(due - rest)}`);
   }
   return lines.filter((line) => !line.hidden);
 }
@@ -394,7 +396,7 @@ function paintOrder(): void {
   /* The first sold-out line only. Naming one product is a specific
    * instruction; listing three is a wall to parse before they can act. */
   const soldOut = paintLines(order).find((line) => +line.dataset.stock! === 0);
-  const blocked = soldOut ? (soldOut.dataset.name ?? soldOut.dataset.slug ?? "") : null;
+  const blocked = soldOut ? soldOut.dataset.name! : null;
 
   const empty = !units(order);
   if (emptyState) emptyState.hidden = !empty;
@@ -420,6 +422,12 @@ function paintOrder(): void {
  * would hold the nav count above the number of lines the order page can show,
  * which is the count quietly lying. */
 if (lines.length) {
+  /* Every change to the order ends the same way: stored, counted, painted. */
+  const save = () => {
+    write(order);
+    paintCount();
+    paintOrder();
+  };
   const known = new Set(lines.filter((line) => !line.dataset.retired).map((line) => line.dataset.key));
   for (const slug of Object.keys(order)) {
     if (!known.has(slug)) {
@@ -446,9 +454,7 @@ if (lines.length) {
 
       if (capped < 1) delete order[slug];
       else order[slug] = capped;
-      write(order);
-      paintCount();
-      paintOrder();
+      save();
     };
 
     const down = q("[data-qty-down]", line);
@@ -459,17 +465,13 @@ if (lines.length) {
     on(up, "click", () => step(1));
     on(remove, "click", () => {
       delete order[slug];
-      write(order);
-      paintCount();
-      paintOrder();
+      save();
     });
   }
 
   on(q("[data-clear]"), "click", () => {
     order = {};
-    write(order);
-    paintCount();
-    paintOrder();
+    save();
   });
 }
 
@@ -539,13 +541,14 @@ const say = (slot: HTMLElement | null, message: string) => {
 const setFieldError = (field: string, message: string | null) => {
   const input = q(`[data-field="${field}"]`);
   const slot = q(`[data-field-error="${field}"]`);
+  const clear = message === null;
   if (slot) {
     slot.textContent = message ?? "";
-    slot.hidden = message === null;
+    slot.hidden = clear;
   }
   if (input) {
-    attr(input, "aria-invalid", message === null ? null : "true");
-    if (message !== null) input.focus();
+    attr(input, "aria-invalid", clear ? null : "true");
+    if (!clear) input.focus();
   }
 };
 

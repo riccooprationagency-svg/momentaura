@@ -89,13 +89,20 @@ const afterPaid = afterPaymentLines();
           pickup, a balance row means a deposit. An order from before pickup
           fills neither and reads as it always did.
         -->
-        <p class="received__lead received__v-delivery" data-status="paid" hidden>
+        <!-- THE DEFAULT, and the only wording a browser without :has() ever shows: it
+             claims neither a dispatch nor a collection, so it is true of every
+             order. The three wordings below carry data-needs-has and are off until
+             the @supports block in this file turns them on. -->
+        <p class="received__lead received__v-neutral" data-status="paid" hidden>
+          Payment received. The order is confirmed.
+        </p>
+        <p class="received__lead received__v-delivery" data-needs-has data-status="paid" hidden>
           Payment received. The order is confirmed and will be dispatched from Nairobi.
         </p>
-        <p class="received__lead received__v-pickup" data-status="paid" hidden>
+        <p class="received__lead received__v-pickup" data-needs-has data-status="paid" hidden>
           Payment received. The order is confirmed and will be held for collection.
         </p>
-        <div class="received__v-deposit" data-status="paid" hidden>
+        <div class="received__v-deposit" data-needs-has data-status="paid" hidden>
           <p class="received__lead">
             Deposit paid. The order is confirmed and will be held for collection.
           </p>
@@ -192,7 +199,7 @@ const afterPaid = afterPaymentLines();
           line above (the answer carries no `fee` for a pickup, so that row hides).
           Its being visible is also what the CSS below reads as "this is a pickup".
         -->
-        <p class="received__row received__m-pickup" hidden>
+        <p class="received__row received__m-pickup" data-needs-has hidden>
           <span class="received__total-label">Collect from</span>
           <span class="received__row-text" data-fill="pickup"></span>
         </p>
@@ -221,18 +228,18 @@ const afterPaid = afterPaymentLines();
 
         <!-- Renders only when every line in the order has a real lead time.
              Omitted otherwise, the same rule the docket applies to a null. -->
-        <p class="received__dispatch received__v-delivery" data-received-date hidden>
+        <p class="received__dispatch received__v-delivery" data-needs-has data-received-date hidden>
           Dispatched from Nairobi, arriving by <span data-received-date-value></span>.
         </p>
 
-        <p class="received__dispatch received__v-delivery">Dispatched from Nairobi.</p>
+        <p class="received__dispatch received__v-delivery" data-needs-has>Dispatched from Nairobi.</p>
 
         <!-- A pickup order is collected, not dispatched. This line shows itself
              only when the status answer carries the place (fill() hides it
              otherwise), and the two delivery lines above are hidden by CSS then.
              The ready date is not here: it comes from lead times on file, none of
              which exist yet, and /track states it where the server can compute it. -->
-        <p class="received__dispatch" hidden>
+        <p class="received__dispatch" data-needs-has hidden>
           <span>Collect from</span> <span class="received__row-text" data-fill="pickup"></span> <span>Collection time is confirmed by phone or WhatsApp.</span>
         </p>
 
@@ -396,32 +403,54 @@ const afterPaid = afterPaymentLines();
     color: var(--fg);
   }
 
-  /* WHICH WORDING OF "PAID". The pickup and deposit wordings are off by default
-     and a delivery order never sees them. A visible pickup row (the status answer
-     filled it) means a pickup, and a visible balance row means a deposit. The
-     hidden attribute still wins over all of this, so each wording also needs the
-     status block to be the revealed one. A browser without :has() shows the
-     delivery wording and nothing else, which is what every order read before
-     pickup existed. */
-  .received__v-pickup,
-  .received__v-deposit {
+  /* WHICH WORDING OF "PAID", and what a browser without :has() sees.
+   *
+   * Every wording that claims a dispatch or a collection carries data-needs-has and
+   * is OFF by default, so a browser that cannot evaluate :has() shows the neutral
+   * line and nothing else: it never reads "dispatched" for a pickup, or "paid" for
+   * half a payment. Inside @supports selector(:has(*)) the neutral line goes and
+   * the right wording comes on: a visible pickup row (the status answer filled it)
+   * means a pickup, a visible balance row means a deposit. The hidden attribute
+   * still wins over all of this, so each wording also needs its status block to be
+   * the revealed one. verify.mjs V23 reads this block back. */
+  [data-needs-has] {
     display: none;
   }
 
-  .received:has(.received__m-pickup:not([hidden])) .received__v-delivery {
-    display: none;
-  }
+  @supports selector(:has(*)) {
+    .received__v-neutral {
+      display: none;
+    }
 
-  .received:has(.received__m-pickup:not([hidden])) .received__v-pickup {
-    display: block;
-  }
+    [data-needs-has] {
+      display: block;
+    }
 
-  .received:has(.received__m-deposit:not([hidden])) .received__v-pickup {
-    display: none;
-  }
+    /* A row keeps the layout it has everywhere else. */
+    .received__row[data-needs-has] {
+      display: flex;
+    }
 
-  .received:has(.received__m-deposit:not([hidden])) .received__v-deposit {
-    display: block;
+    .received__v-pickup,
+    .received__v-deposit {
+      display: none;
+    }
+
+    .received:has(.received__m-pickup:not([hidden])) .received__v-delivery {
+      display: none;
+    }
+
+    .received:has(.received__m-pickup:not([hidden])) .received__v-pickup {
+      display: block;
+    }
+
+    .received:has(.received__m-deposit:not([hidden])) .received__v-pickup {
+      display: none;
+    }
+
+    .received:has(.received__m-deposit:not([hidden])) .received__v-deposit {
+      display: block;
+    }
   }
 
   .received__total {

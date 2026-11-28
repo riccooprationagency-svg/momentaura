@@ -2877,12 +2877,16 @@ const SITE_PICKUP = globalThis.__site.pickup;
 const PICKUP_ADDRESS = "Agro House, First floor, Room 20. Opposite Afya Centre.";
 const TILL = "123456";
 
+/* TWO values turn the plan on: the till and the policy on uncollected deposits. */
+const SITE_AFTER = globalThis.__site.delivery.afterPayment;
 const withTill = async (fn) => {
   globalThis.__site.pickup = { ...SITE_PICKUP, till: TILL };
+  globalThis.__site.delivery.afterPayment = { ...SITE_AFTER, depositPolicy: "A deposit that is not collected is stated here." };
   try {
     await fn();
   } finally {
     globalThis.__site.pickup = SITE_PICKUP;
+    globalThis.__site.delivery.afterPayment = SITE_AFTER;
   }
 };
 
@@ -2980,6 +2984,18 @@ await check("K6. THE SWITCH: with pickup.till null the deposit plan is refused, 
     } finally {
       globalThis.__site.pickup = SITE_PICKUP;
     }
+  }
+});
+
+await check("K6b. a till with NO depositPolicy does not turn the plan on: two values are needed, and the refusal is the same one", async () => {
+  globalThis.__site.pickup = { ...SITE_PICKUP, till: TILL };
+  try {
+    const res = await push(PICKUP_ORDER("pickup-deposit"));
+    eq(res.status, 400, "status");
+    has((await res.json()).message, "Paying half now is not available yet", "refused as if there were no till");
+    eq(pushes.length, 0, "nothing was pushed");
+  } finally {
+    globalThis.__site.pickup = SITE_PICKUP;
   }
 });
 

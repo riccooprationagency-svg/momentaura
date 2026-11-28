@@ -128,7 +128,18 @@ import { REACH } from "../../functions/api/_site.js";
           that is the same date: the lead time is one figure per product and the code
           cannot split production from transit.
         -->
-        <div class="track__state track__v-delivery" data-status="paid" hidden>
+        <!-- THE DEFAULT, and the only wording a browser without :has() ever shows: it
+             claims neither a dispatch nor a collection, so it is true of every order.
+             The three wordings below carry data-needs-has and are off until the
+             @supports block in this file turns them on. -->
+        <div class="track__state track__v-neutral" data-status="paid" hidden>
+          <h2 class="track__state-heading">Payment confirmed</h2>
+          <p class="track__state-body">
+            The payment is confirmed and the order is being packed.
+          </p>
+        </div>
+
+        <div class="track__state track__v-delivery" data-needs-has data-status="paid" hidden>
           <h2 class="track__state-heading">Payment confirmed</h2>
           <p class="track__state-body">
             The payment is confirmed and the order is being packed. It is dispatched from
@@ -139,7 +150,7 @@ import { REACH } from "../../functions/api/_site.js";
           </p>
         </div>
 
-        <div class="track__state track__v-pickup" data-status="paid" hidden>
+        <div class="track__state track__v-pickup" data-needs-has data-status="paid" hidden>
           <h2 class="track__state-heading">Payment confirmed</h2>
           <p class="track__state-body">
             The payment is confirmed and the order is being packed for collection. Collection
@@ -150,7 +161,7 @@ import { REACH } from "../../functions/api/_site.js";
           </p>
         </div>
 
-        <div class="track__state track__v-deposit" data-status="paid" hidden>
+        <div class="track__state track__v-deposit" data-needs-has data-status="paid" hidden>
           <h2 class="track__state-heading">Deposit paid</h2>
           <p class="track__state-body">
             The deposit is confirmed and the order is being packed for collection. Collection
@@ -262,7 +273,7 @@ import { REACH } from "../../functions/api/_site.js";
         <!-- A pickup order's place, as it was recorded, in place of the county, area
              and Delivery lines above, none of which the answer carries for one. Its
              being visible is also what the CSS reads as "this is a pickup". -->
-        <p class="track__row track__m-pickup" hidden>
+        <p class="track__row track__m-pickup" data-needs-has hidden>
           <span class="track__total-label">Collect from</span>
           <span class="track__row-text" data-fill="pickup"></span>
         </p>
@@ -354,6 +365,107 @@ import { REACH } from "../../functions/api/_site.js";
   }
 
   .track__ref-label,
+  .track__sub {
+    font-size: var(--t-label);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-label);
+    color: var(--fg-muted);
+    margin-block-end: var(--s-8);
+  }
+
+  .track__ref {
+    font-family: var(--font-mono);
+    font-size: var(--t-heading);
+    line-height: var(--lh-display);
+    letter-spacing: var(--tr-docket);
+    margin-block-end: var(--s-28);
+  }
+
+  .track__state-heading {
+    font-size: var(--t-body-sm);
+    font-weight: var(--w-medium);
+    margin-block-end: var(--s-8);
+  }
+
+  .track__state {
+    margin-block-end: var(--s-40);
+  }
+
+  /* The not-found block sits outside the result panel, so it carries its own
+     rule above it rather than inheriting the panel's. */
+  .track__state--loose {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: var(--s-40);
+  }
+
+  .track__help {
+    margin-block-start: var(--s-12);
+  }
+
+  .track__date {
+    font-family: var(--font-mono);
+    font-size: var(--t-docket);
+    letter-spacing: var(--tr-docket);
+    color: var(--fg-muted);
+  }
+
+  .track__mono {
+    font-family: var(--font-mono);
+    letter-spacing: var(--tr-docket);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+
+  /* WHICH WORDING OF "PAID", and what a browser without :has() sees.
+   *
+   * Every wording that claims a dispatch, an arrival or a collection carries
+   * data-needs-has and is OFF by default, so a browser that cannot evaluate :has()
+   * shows the neutral block and nothing else: it never reads "dispatched" for a
+   * pickup, or a bare confirmation for half a payment. Inside @supports
+   * selector(:has(*)) the neutral block goes and the right wording comes on: a
+   * visible Collect from row means a pickup, a visible Balance row means a deposit.
+   * The hidden attribute still wins over all of this, so each wording also needs
+   * its status block to be the revealed one. verify.mjs V23 reads this block back. */
+  [data-needs-has] {
+    display: none;
+  }
+
+  @supports selector(:has(*)) {
+    .track__v-neutral {
+      display: none;
+    }
+
+    [data-needs-has] {
+      display: block;
+    }
+
+    /* A row keeps the layout it has everywhere else. */
+    .track__row[data-needs-has] {
+      display: flex;
+    }
+
+    .track__v-pickup,
+    .track__v-deposit {
+      display: none;
+    }
+
+    .track:has(.track__m-pickup:not([hidden])) .track__v-delivery {
+      display: none;
+    }
+
+    .track:has(.track__m-pickup:not([hidden])) .track__v-pickup {
+      display: block;
+    }
+
+    .track:has(.track__m-deposit:not([hidden])) .track__v-pickup {
+      display: none;
+    }
+
+    .track:has(.track__m-deposit:not([hidden])) .track__v-deposit {
+      display: block;
+    }
+  }
+
   .track__sub {
     font-size: var(--t-label);
     text-transform: uppercase;

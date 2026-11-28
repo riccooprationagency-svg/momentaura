@@ -77,9 +77,9 @@ export const ZONES = new Map(
  * THE ADDRESS is stored on every pickup order as it reads here, never as the
  * request names it: a buyer cannot choose where the shop is.
  *
- * THE TILL IS THE SWITCH FOR THE DEPOSIT PLAN. depositOn() is true exactly when
- * site.json `pickup.till` is five to seven digits, which is the same test the
- * build applies (src/lib/site.ts). A malformed till reads as no till, so the plan
+ * TWO VALUES ARE THE SWITCH FOR THE DEPOSIT PLAN. depositOn() is true exactly when
+ * site.json `pickup.till` is five to seven digits AND `afterPayment.depositPolicy`
+ * is stated, which is the same test the build applies (src/lib/site.ts). A malformed till reads as no till, so the plan
  * is refused rather than quoting a buyer a number that cannot be paid to. */
 const TILL = /^\d{5,7}$/;
 
@@ -92,5 +92,10 @@ export const pickupTill = () => {
   return till !== null && TILL.test(till) ? till : null;
 };
 
-/** Whether "pay half now, the rest at pickup" is offered and accepted. */
-export const depositOn = () => pickupTill() !== null && pickupAddress() !== null;
+/** What happens to a deposit that is not collected, in the owner's words, or null. */
+export const depositPolicy = () => said(site?.delivery?.afterPayment?.depositPolicy);
+
+/** Whether "pay half now, the rest at pickup" is offered and accepted. TWO values
+ *  turn it on, a till and the policy; the build refuses a till without the policy
+ *  and this repeats the test so a hand-edited deploy cannot open the plan either. */
+export const depositOn = () => pickupTill() !== null && pickupAddress() !== null && depositPolicy() !== null;
