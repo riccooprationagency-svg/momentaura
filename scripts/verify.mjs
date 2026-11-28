@@ -2666,8 +2666,15 @@ if (existsSync(DIST)) {
  * be able to fail.
  */
 
+/* Astro prints text HTML-escaped, so a policy with an apostrophe or an ampersand
+   * is on the built page as &#39; or &amp;, never as typed. Both policy checks
+   * compare against the escaped form. */
+const escapeHtml = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+
 function depositProblems(html, till, address, policy = null) {
   const out = [];
+  const printed = policy === null ? null : escapeHtml(policy);
   if (till !== null && policy === null) out.push("a till is set and depositPolicy is null: the plan needs both");
   const offers = /value="?pickup-deposit"?/.test(html);
   if (!html.includes(address)) out.push("the pickup address from site.json is not on the page");
@@ -2675,11 +2682,11 @@ function depositProblems(html, till, address, policy = null) {
     if (offers) out.push("the deposit option is offered with no till");
     /* An input tag, not the word: the stylesheet names the attribute in a selector. */
     if (/<input[^>]*data-half/.test(html)) out.push("the page carries a deposit preview with no till");
-    if (policy !== null && html.includes(policy)) out.push("the page prints a deposit policy with no deposit plan");
+    if (printed !== null && html.includes(printed)) out.push("the page prints a deposit policy with no deposit plan");
   } else {
     if (!offers) out.push("a till is set and the deposit option is not offered");
     if (!html.includes(till)) out.push(`a till is set and "${till}" is not printed`);
-    if (policy !== null && !html.includes(policy)) out.push("a policy is set and is not printed beside the deposit option");
+    if (printed !== null && !html.includes(printed)) out.push("a policy is set and is not printed beside the deposit option");
   }
   return out;
 }
@@ -2690,6 +2697,11 @@ function depositProblems(html, till, address, policy = null) {
     ["no till, no plan", `${address}`, null, null],
     ["a till and the plan", `${address} <input value="pickup-deposit" data-half="1"> 123456 THE POLICY`, "123456", null, "THE POLICY"],
     ["a till with no depositPolicy", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", "needs both"],
+    ["a policy with an apostrophe, printed escaped", `${address} <input value="pickup-deposit" data-half="1"> 123456 It&#39;s kept for 7 days`, "123456", null, "It's kept for 7 days"],
+    ["a policy with an ampersand, printed escaped", `${address} <input value="pickup-deposit" data-half="1"> 123456 Fees &amp; losses`, "123456", null, "Fees & losses"],
+    ["an apostrophe policy that is absent", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", "is not printed beside", "It's kept for 7 days"],
+    ["an ampersand policy that is absent", `${address} <input value="pickup-deposit" data-half="1"> 123456`, "123456", "is not printed beside", "Fees & losses"],
+    ["an escaped policy printed with no plan", `${address} It&#39;s kept for 7 days`, null, "policy with no deposit plan", "It's kept for 7 days"],
     ["a policy with no plan, printed", `${address} THE POLICY`, null, "policy with no deposit plan", "THE POLICY"],
     ["no till but the plan is offered", `${address} <input value="pickup-deposit">`, null, "the deposit option is offered with no till"],
     ["no till but a preview remains", `${address} <input data-half="1">`, null, "deposit preview with no till"],
@@ -2706,7 +2718,7 @@ function depositProblems(html, till, address, policy = null) {
     } else if (found.some((m) => m.includes(mustSay))) ok++;
     else fail("V22", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
   }
-  console.log(`  V22 deposit self-test ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+  console.log(`  V22 deposit self-test ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[3] === null).length} pass, ${cases.filter((c) => c[3] !== null).length} fail by name)`);
 }
 
 if (existsSync(DIST)) {
