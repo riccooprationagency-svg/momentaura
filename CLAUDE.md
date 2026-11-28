@@ -589,6 +589,21 @@ Test on a real phone on mobile data before every deploy. Not on wifi.
   only means the push was accepted, and `pollPaymentStatus()` is what turns that into
   "paid" — through the same `/api/mpesa/status` endpoint and `settle()` path the callback
   itself uses, so the two cannot disagree about what counts as paid
+- **Colours and sizes widen the cart's stored shape, on purpose, and it is still only labels.**
+  A product with `colours` in `products.json` is ordered from its own page, and its cart
+  line is keyed `slug|colour|size`; a product without colours is keyed by its slug alone,
+  exactly as before, and still takes its size on the checkout form. The cart still holds
+  no name, price or stock: a colour and a size are two labels, matched against the rows
+  the page rendered at build time (a key with no row is dropped) and again by
+  `functions/api/_order.js` against the catalogue, which refuses a colour or size that is
+  absent, unknown or switched off (`available: false`). Two combinations of one product are
+  two lines; stock is still one figure per product, so `checkStock` and `markSold` sum the
+  lines by slug. The stored order records the catalogue's `name` and `unitPrice` on each
+  item, so an order for a product later removed from the catalogue still reads as what was bought. The editable
+  surface is `src/data/products.json` (`colours`, `sizes[].available`, `colours[].photos`)
+  and the allowed labels are `src/data/options.json`. This reverses two earlier statements:
+  that the cart stores slug and quantity only, and that the size is chosen at checkout for
+  every sized product. Both still hold for a product with no colours.
 - **`node scripts/mpesa-test.mjs` and `node scripts/track-test.mjs` guard the money and
   access paths, and both run on every commit.** `functions/` sits outside the Astro build:
   `contrast.mjs` reads `tokens.css` and `verify.mjs` walks `src/` and `dist/`, so a broken
