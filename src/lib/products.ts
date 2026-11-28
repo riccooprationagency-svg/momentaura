@@ -77,7 +77,7 @@ export const COLOUR_LABELS: readonly string[] = options.colours;
 export const sizeName = (label: string): string =>
   (options.sizeNames as Record<string, string>)[label] ?? label;
 
-export const AUDIENCES = ["men", "women"] as const;
+export const AUDIENCES = ["men", "women", "gift"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 export interface Product {
@@ -303,7 +303,7 @@ for (const product of products) {
   const seen = new Set<string>();
   for (const a of product.audience) {
     if (!(AUDIENCES as readonly unknown[]).includes(a)) {
-      throw new Error(`products.json: "${product.slug}" audience holds ${JSON.stringify(a)} — only "men" and "women" are allowed.`);
+      throw new Error(`products.json: "${product.slug}" audience holds ${JSON.stringify(a)} — only "men", "women" and "gift" are allowed.`);
     }
     if (seen.has(a)) throw new Error(`products.json: "${product.slug}" audience repeats "${a}".`);
     seen.add(a);

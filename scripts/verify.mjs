@@ -2185,7 +2185,7 @@ function audienceViolations(declared, data, pages) {
   ];
   const good = { men: cardFor("tee"), women: cardFor("tee") + cardFor("cropped") };
   const cases = [
-    ["the shipped shape", declared.length === 2 ? good : { men: null, women: null }, null],
+    ["the shipped shape", good, null],
     ["a women-only product on the men page", { ...good, men: cardFor("tee") + cardFor("cropped") }, `/for/men lists "cropped"`],
     ["an empty-audience product on a page", { ...good, women: good.women + cardFor("hat") }, `"hat", whose audience is empty`],
     ["a product the data does not have", { ...good, men: good.men + cardFor("ghost") }, `"ghost", which is not in products.json`],
