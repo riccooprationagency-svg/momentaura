@@ -373,6 +373,11 @@ used. The placeholder rule above still applies to any product without one.
   render on any surface, the hero included: the line "Studio render. Not a photograph of
   the garment." is removed everywhere. The build still requires `photoKind`, which is how
   the site knows which pictures are renders.
+- **One line under the gallery is not a render caption.** On a coloured product whose
+  colours have no photographs of their own, the product page says which colour the
+  pictures show: "Shown in {first colour}." for renders, "Photographed in {first colour}."
+  when `photoKind` is `"photograph"`. It names a colour, not what kind of picture it is,
+  so the 19 November decision above stands. Skipped when any colour has its own pictures.
 - **The garment shown is the garment shipped.** Colour, print, placement and cut match
   what the buyer receives. A render of a design that is not being sold, or sold in a
   different colour, is not used. The owner confirms this per image before it is added.
