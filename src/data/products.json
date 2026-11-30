@@ -457,7 +457,7 @@
       "gift"
     ],
     "price": 1200,
-    "material": "Cotton Kings collection",
+    "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
     "printMethod": null,
@@ -505,7 +505,7 @@
       "gift"
     ],
     "price": 1200,
-    "material": "Cotton Kings collection",
+    "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
     "printMethod": null,
@@ -559,7 +559,7 @@
       "gift"
     ],
     "price": 1200,
-    "material": "Cotton Kings collection",
+    "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
     "printMethod": null,
@@ -613,7 +613,7 @@
       "gift"
     ],
     "price": 1200,
-    "material": "Cotton Kings collection",
+    "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
     "printMethod": null,
@@ -694,7 +694,7 @@
     "category": "hoodies",
     "audience": [],
     "price": 3500,
-    "material": "Cotton Kings collection",
+    "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
     "printMethod": null,
@@ -1050,7 +1050,7 @@
       "gift"
     ],
     "price": 6200,
-    "material": "Cotton Kings collection",
+    "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
     "printMethod": null,
