@@ -37,6 +37,7 @@
 import type { APIRoute } from "astro";
 import { audiencesWithPages, categories, listed } from "../lib/products";
 import { origin } from "../lib/site";
+import { campaignLive } from "../lib/campaign";
 
 /* Named, not globbed. A glob over src/pages would sweep in the transactional
    pages above and this endpoint itself, so the exclusions would have to be
@@ -44,6 +45,10 @@ import { origin } from "../lib/site";
    publishing a page, while an inclusion list that is wrong fails closed, into
    omitting one. V13 catches either. */
 const STATIC = ["/", "/about", "/contact", "/delivery", "/holiday-offer", "/privacy"];
+
+/* /holiday-offer is offered to a crawler only while the offer is on: off, the page
+   says only that. The same campaignLive() the page and the footer read, once, at
+   build. V13 holds both states. */
 
 const escape = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -54,7 +59,7 @@ export const GET: APIRoute = () => {
   const paths = base === null
     ? []
     : [
-        ...STATIC,
+        ...STATIC.filter((path) => path !== "/holiday-offer" || campaignLive()),
         ...categories.map((category) => `/${category.slug}`),
         ...audiencesWithPages().map((audience) => `/for/${audience}`),
         /* Listed products only (isListed): no test product, and none without a

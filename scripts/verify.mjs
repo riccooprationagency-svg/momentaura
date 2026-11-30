@@ -43,6 +43,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, extname, basename } from "node:path";
+import { registerHooks } from "node:module";
 import { timingProblem } from "../src/lib/timing.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -1570,8 +1571,8 @@ if (existsSync(DIST)) {
  * So the four are asserted against each other and against what is actually in
  * dist/, rather than any of them being trusted:
  *
- *   every built page is in the sitemap, unless robots.txt closes it or it is an
- *   unlisted product's page (V24)
+ *   every built page is in the sitemap, unless robots.txt closes it, it is an
+ *   unlisted product's page (V24), or it is /holiday-offer while the offer is off
  *   every sitemap URL was built — the V12 rule, on the crawler's copy
  *   every canonical points at the page it is written on
  *   a page robots.txt disallows carries noindex, and only those do
@@ -1594,6 +1595,54 @@ if (existsSync(DIST)) {
  * and no og:url, and the sitemap does not name it. The exemption is by exact
  * filename, so it cannot be widened by adding another page.
  */
+
+/* /holiday-offer may be missing from the sitemap while the offer is off, and only
+ * then. Off, the page is one sentence saying so: still built and served, for the
+ * links already sent, and nothing worth offering a crawler. On, it is a listing
+ * and the rule for every other built page applies to it. "Off" is campaignLive()
+ * itself, the function the page and the footer read, not a copy of its date test.
+ *
+ * campaign.ts is written for Vite: relative imports with no extension, and JSON
+ * with no import attribute. The hook supplies both for that one import, using
+ * Node's own module hooks and type stripping, so it adds no dependency. */
+const hooks = registerHooks({
+  resolve(spec, context, next) {
+    if (!spec.startsWith(".")) return next(spec, context);
+    if (spec.endsWith(".json")) return { ...next(spec, context), importAttributes: { type: "json" } };
+    return next(/\.[cm]?[jt]s$/.test(spec) ? spec : `${spec}.ts`, context);
+  },
+});
+const { campaignLive } = await import("../src/lib/campaign.ts");
+hooks.deregister();
+
+/** The built pages a crawler should have been offered and was not. */
+function missingFromSitemap({ built, closed, listed, unlistedSlugs, offerLive }) {
+  return built.filter((path) => {
+    /* An unlisted product's page is built and reachable and deliberately not
+       offered to a crawler. V24 asserts the other direction. */
+    const unlistedPage = unlistedSlugs.some((slug) => path === `/products/${slug}`);
+    const offerOff = path === "/holiday-offer" && !offerLive;
+    return !closed.includes(path) && !listed.has(path) && !unlistedPage && !offerOff;
+  });
+}
+
+{
+  const built = ["/", "/holiday-offer", "/about"];
+  const cases = [
+    ["offer off, page absent", ["/", "/about"], false, []],
+    ["offer off, page listed", built, false, []],
+    ["offer on, page listed", built, true, []],
+    ["offer on, page absent", ["/", "/about"], true, ["/holiday-offer"]],
+    ["offer off, another page absent", ["/"], false, ["/about"]],
+  ];
+  let ok = 0;
+  for (const [label, listed, offerLive, want] of cases) {
+    const got = missingFromSitemap({ built, closed: [], listed: new Set(listed), unlistedSlugs: [], offerLive });
+    if (got.join() === want.join()) ok++;
+    else fail("V13", `self-test: ${label} should report [${want}], got [${got}]`);
+  }
+  console.log(`  V13 offer self-test   ${ok}/${cases.length} fixtures behave (3 pass, 2 fail by name)`);
+}
 
 if (existsSync(DIST)) {
   const siteData = JSON.parse(readFileSync(join(SRC, "data", "site.json"), "utf8"));
@@ -1674,13 +1723,8 @@ if (existsSync(DIST)) {
         if (closed.includes(path)) fail("V13", `sitemap invites a crawler to a path robots.txt disallows  ${path}`);
       }
 
-      for (const path of built) {
-        /* An unlisted product's page is built and reachable and deliberately not
-           offered to a crawler. V24 asserts the other direction. */
-        const unlistedPage = UNLISTED_SLUGS.some((slug) => path === `/products/${slug}`);
-        if (!closed.includes(path) && !listed.has(path) && !unlistedPage) {
-          fail("V13", `built page is in no sitemap, so nothing will find it  ${path}`);
-        }
+      for (const path of missingFromSitemap({ built, closed, listed, unlistedSlugs: UNLISTED_SLUGS, offerLive: campaignLive() })) {
+        fail("V13", `built page is in no sitemap, so nothing will find it  ${path}`);
       }
     }
 
