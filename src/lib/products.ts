@@ -23,6 +23,9 @@ export interface Photo {
   alt: string;
   width: number;
   height: number;
+  /** Only on a render too narrow for 1200: the widths that exist, [400, 800].
+   *  Written by scripts/images.mjs. Absent means 400, 800 and 1200. */
+  widths?: number[];
 }
 
 /**
@@ -239,6 +242,14 @@ for (const product of products) {
         `${where} has no real dimensions (${photo.width}x${photo.height}). Explicit width ` +
           `and height are what stop the page reflowing when the image lands.`
       );
+    }
+    if (photo.widths !== undefined) {
+      if (product.photoKind !== "render") {
+        throw new Error(`${where} has "widths" but is not a render. A photograph ships at 400, 800 and 1200.`);
+      }
+      if (JSON.stringify(photo.widths) !== "[400,800]") {
+        throw new Error(`${where} widths is ${JSON.stringify(photo.widths)}. The only capped set is [400,800].`);
+      }
     }
   });
   checkPhotos(product.photos, "photos");

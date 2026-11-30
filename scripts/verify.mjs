@@ -26,6 +26,7 @@
  *   V24 no unlisted product is in the sitemap
  *   V25 no product name carries a banned word
  *   V26 the campaign switches off the day after endsOn
+ *   V27 a photograph has all three widths; a render has exactly the widths it records
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -1874,7 +1875,8 @@ if (existsSync(DIST)) {
     if (missing.size) {
       fail("V14", "  A broken photograph on a product page is worse than a missing one:");
       fail("V14", "  it says the shop is neglected rather than that the shoot has not happened.");
-      fail("V14", "  Check RENDITIONS in Gallery.astro against WIDTHS in scripts/images.mjs.");
+      fail("V14", "  Check RENDITIONS in Gallery.astro against WIDTHS in scripts/images.mjs,");
+      fail("V14", "  and V27 for which widths each photograph or render is meant to have.");
     }
 
     console.log(
@@ -3055,6 +3057,85 @@ function campaignExpiryProblems({ strip, offer, index, base, liveLogic }) {
     for (const msg of found) fail("V26", msg);
     console.log(`  V26 campaign expiry   the banner, hero, footer and offer page switch off automatically the day after endsOn${found.length ? `, ${found.length} PROBLEM(S)` : ""}`);
   }
+}
+
+/* ---------- V27 — each picture has the widths it should, and no others ----------
+ *
+ * A photograph ships at 400, 800 and 1200. A render too narrow for 1200 may ship
+ * at 400 and 800, and records that as "widths" (CLAUDE.md, Imagery). V14 cannot
+ * tell the two apart: it only asks that what a page names exists. So this reads
+ * the catalogue against the files in public/img/ and fails:
+ *
+ *   a photograph that records fewer than three widths, or lacks a file for one
+ *   any picture lacking an AVIF or WebP for a width it should have
+ *   a file at a width the entry does not record, which for a capped render is a
+ *     1200 rendition its source could not have produced */
+
+/** products: catalogue records. files: the names in public/img/. */
+function widthProblems(items, files) {
+  const out = [];
+  const have = new Set(files);
+  for (const product of items) {
+    const sets = [product.photos ?? [], ...(product.colours ?? []).map((c) => c.photos ?? [])];
+    for (const photo of sets.flat()) {
+      const m = /^\/img\/(.+)-800\.([0-9a-f]{8})\.webp$/.exec(photo.src ?? "");
+      if (!m) {
+        out.push(`"${product.slug}" has a src scripts/images.mjs would not write: ${photo.src}`);
+        continue;
+      }
+      const [, stem, hash] = m;
+      const render = product.photoKind === "render";
+      const widths = photo.widths ?? [400, 800, 1200];
+      if (!render && widths.join() !== "400,800,1200") {
+        out.push(`"${product.slug}" is a photograph with fewer than three widths: ${stem} records ${widths.join(", ")}`);
+      }
+      for (const width of [400, 800, 1200]) {
+        for (const ext of ["avif", "webp"]) {
+          const name = `${stem}-${width}.${hash}.${ext}`;
+          if (widths.includes(width) && !have.has(name)) out.push(`"${product.slug}" is missing ${name}`);
+          if (!widths.includes(width) && have.has(name)) out.push(`"${product.slug}" has ${name}, a width its source could not have produced`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+{
+  const set = (stem, widths) => widths.flatMap((w) => [`${stem}-${w}.aaaaaaaa.avif`, `${stem}-${w}.aaaaaaaa.webp`]);
+  const item = (photoKind, widths) => [{ slug: "x", photoKind, photos: [{ src: "/img/x-1-800.aaaaaaaa.webp", ...(widths ? { widths } : {}) }] }];
+  const all = set("x-1", [400, 800, 1200]);
+  const two = set("x-1", [400, 800]);
+  const cases = [
+    ["a photograph with three widths", item("photograph"), all, null],
+    ["a render with three widths", item("render"), all, null],
+    ["a capped render", item("render", [400, 800]), two, null],
+    ["a photograph recording two widths", item("photograph", [400, 800]), two, "photograph with fewer than three widths"],
+    ["a photograph with two widths of files", item("photograph"), two, "is missing x-1-1200"],
+    ["a capped render with a 1200 file", item("render", [400, 800]), all, "x-1-1200.aaaaaaaa.avif, a width its source could not have produced"],
+    ["a render with a missing file", item("render", [400, 800]), two.slice(1), "is missing x-1-400.aaaaaaaa.avif"],
+    ["a colour's photograph with two widths", [{ slug: "x", photoKind: "photograph", photos: [], colours: [{ photos: item("photograph", [400, 800])[0].photos }] }], two, "photograph with fewer than three widths"],
+  ];
+  let ok = 0;
+  for (const [label, items, files, mustSay] of cases) {
+    const found = widthProblems(items, files);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V27", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustSay) && m.includes('"x"'))) ok++;
+    else fail("V27", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+  }
+  console.log(`  V27 widths self-test  ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[3] === null).length} pass, ${cases.filter((c) => c[3] !== null).length} fail by name)`);
+}
+
+{
+  const dir = join(ROOT, "public", "img");
+  const found = widthProblems(PRODUCT_DATA, existsSync(dir) ? readdirSync(dir) : []);
+  for (const message of found) fail("V27", message);
+  const pictures = PRODUCT_DATA.flatMap((p) => [...p.photos, ...(p.colours ?? []).flatMap((c) => c.photos ?? [])]);
+  console.log(
+    `  V27 picture widths    ${pictures.length} picture(s), ${pictures.filter((p) => p.widths).length} capped render(s), ${found.length ? `${found.length} PROBLEM(S)` : "every one has its widths and no others"}`
+  );
 }
 
 /* ---------- report ---------- */

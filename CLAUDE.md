@@ -333,6 +333,8 @@ supplier photos in production. No stock lifestyle. No blank mockups presented as
 One surface, one light, one angle, one 3:4 crop, across every product. AVIF with a WebP
 fallback, three widths, lazy below the fold, **explicit width and height on every image**.
 
+**One narrower case: a render too small for 1200 ships at 400 and 800.** It applies only to a product marked `photoKind: "render"` under "Rendered imagery" below; `scripts/images.mjs` writes the widths it made, and V27 holds them. It buys renders shipping at their honest resolution, with nothing upscaled. It costs sharpness: a 3x phone showing one at full width stretches 800px, so it looks slightly soft. A real photograph still ships at 400, 800 and 1200, and is refused if it cannot.
+
 **A photograph enters the repo through `scripts/images.mjs` and no other way.** Sources
 stay outside version control — several that have passed through `assets-source/` are
 other companies' product photography, which this file bans outright. The script takes a

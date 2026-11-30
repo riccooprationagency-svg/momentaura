@@ -105,6 +105,9 @@ const shown = last ? photos.slice(-1) : detail ? photos : photos.slice(0, 1);
  * chances for one of them to be wrong in a way nothing reads until a buyer
  * loads the page.
  *
+ * A render too narrow for 1200 records the widths it has, and the srcset offers
+ * those and no others. `sizes` is unchanged: it describes the layout.
+ *
  * These widths must match WIDTHS in scripts/images.mjs. They are duplicated on
  * purpose rather than shared through a module: the two files are a .astro and a
  * hand-run .mjs, and threading a constant between them buys less than the check
@@ -237,8 +240,8 @@ const group = `photo-${product?.slug}`;
         {photos.map((photo, i) => (
           <div class="gallery__frame">
             <picture class="gallery__slide">
-              <source type="image/avif" srcset={srcsetFor(photo.src, "avif")} sizes={SIZES} />
-              <source type="image/webp" srcset={srcsetFor(photo.src, "webp")} sizes={SIZES} />
+              <source type="image/avif" srcset={srcsetFor(photo.src, "avif", photo.widths)} sizes={SIZES} />
+              <source type="image/webp" srcset={srcsetFor(photo.src, "webp", photo.widths)} sizes={SIZES} />
               <img
                 class="gallery__img"
                 src={photo.src}
@@ -296,8 +299,8 @@ const group = `photo-${product?.slug}`;
         return (
           <>
             <picture>
-              <source type="image/avif" srcset={srcsetFor(photo.src, "avif")} sizes={SIZES} />
-              <source type="image/webp" srcset={srcsetFor(photo.src, "webp")} sizes={SIZES} />
+              <source type="image/avif" srcset={srcsetFor(photo.src, "avif", photo.widths)} sizes={SIZES} />
+              <source type="image/webp" srcset={srcsetFor(photo.src, "webp", photo.widths)} sizes={SIZES} />
               <img
                 class="gallery__img"
                 src={photo.src}
