@@ -1378,8 +1378,9 @@ function imageCost(source, sizeOf) {
   return total;
 }
 
-/* Self-test. The first case fails if an identical pair is charged twice. The
-   other two fail if the grouping is ever widened past identical selection. */
+/* Self-test. The first two cases fail if an identical pair is charged twice,
+   as pictures or as bare images. The other two fail if the grouping is ever
+   widened past identical selection. */
 {
   const bytesOf = { "/a-400.webp": 10, "/a-800.webp": 30, "/b-800.webp": 30 };
   const picture = (sizes, small = "/a-400.webp", large = "/a-800.webp") =>
@@ -1387,6 +1388,7 @@ function imageCost(source, sizeOf) {
     `<img src="${large}" sizes="${sizes}" alt=""></picture>`;
   const cases = [
     ["two identical pictures", picture("50vw") + picture("50vw"), 30],
+    ["two identical bare images", '<img src="/a-800.webp" alt="">'.repeat(2), 30],
     ["one file under two sizes values", picture("50vw") + picture("100vw"), 60],
     ["one sizes value over different candidates", picture("50vw") + picture("50vw", "/a-400.webp", "/b-800.webp"), 60],
   ];
@@ -1396,7 +1398,7 @@ function imageCost(source, sizeOf) {
     if (got === want) ok++;
     else fail("V4", `image cost self-test: ${label} should be charged ${want}, got ${got}`);
   }
-  console.log(`  V4  image cost self-test ${ok}/${cases.length} fixtures behave (1 counted once, 2 counted twice)`);
+  console.log(`  V4  image cost self-test ${ok}/${cases.length} fixtures behave (2 counted once, 2 counted twice)`);
 }
 
 if (existsSync(DIST)) {
