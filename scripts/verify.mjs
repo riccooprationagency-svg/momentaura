@@ -23,7 +23,9 @@
  *   V21 a test product never reaches the sitemap or any listing, and is noindex and not in robots.txt
  *   V22 the deposit plan is offered on /checkout exactly when site.json pickup.till AND afterPayment.depositPolicy are set
  *   V23 a browser without :has() sees a neutral line on /order-received and /track, never a dispatch or collection claim
- *   V24 the campaign switches off the day after endsOn
+ *   V24 no unlisted product is in the sitemap
+ *   V25 no product name carries a banned word
+ *   V26 the campaign switches off the day after endsOn
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -53,9 +55,14 @@ const failures = [];
 
 /* Products flagged `test: true` in products.json. Read here, at the top, because V13
    and V21 both ask about them and a constant used before it is declared is a crash. */
-const TEST_SLUGS = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"))
-  .filter((p) => p.test === true)
-  .map((p) => p.slug);
+const PRODUCT_DATA = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"));
+const TEST_SLUGS = PRODUCT_DATA.filter((p) => p.test === true).map((p) => p.slug);
+
+/* "Listed" restated for a script that cannot import a .ts module: the definition
+   is isListed in src/lib/products.ts, which is the source of truth, and the two
+   change together. V13, V19 and V24 all read this one copy. */
+const isListedData = (p) => Array.isArray(p.photos) && p.photos.length > 0 && p.test !== true;
+const UNLISTED_SLUGS = PRODUCT_DATA.filter((p) => !isListedData(p)).map((p) => p.slug);
 const notes = [];
 const fail = (check, msg) => failures.push(`${check}  ${msg}`);
 const rel = (p) => relative(ROOT, p).replace(/\\/g, "/");
@@ -1562,7 +1569,8 @@ if (existsSync(DIST)) {
  * So the four are asserted against each other and against what is actually in
  * dist/, rather than any of them being trusted:
  *
- *   every built page is in the sitemap, unless robots.txt closes it
+ *   every built page is in the sitemap, unless robots.txt closes it or it is an
+ *   unlisted product's page (V24)
  *   every sitemap URL was built — the V12 rule, on the crawler's copy
  *   every canonical points at the page it is written on
  *   a page robots.txt disallows carries noindex, and only those do
@@ -1666,8 +1674,10 @@ if (existsSync(DIST)) {
       }
 
       for (const path of built) {
-        const testPage = TEST_SLUGS.some((slug) => path === `/products/${slug}`);
-        if (!closed.includes(path) && !listed.has(path) && !testPage) {
+        /* An unlisted product's page is built and reachable and deliberately not
+           offered to a crawler. V24 asserts the other direction. */
+        const unlistedPage = UNLISTED_SLUGS.some((slug) => path === `/products/${slug}`);
+        if (!closed.includes(path) && !listed.has(path) && !unlistedPage) {
           fail("V13", `built page is in no sitemap, so nothing will find it  ${path}`);
         }
       }
@@ -2137,15 +2147,13 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
 /** pages: { men: html|null, women: html|null } for every declared audience. */
 function audienceViolations(declared, data, pages) {
   const out = [];
-  /* "Wanted" means a LISTED product with that audience: photos.length > 0, the
-     definition in src/lib/products.ts isListed, which is the source of truth; the
-     two must change together. A product with an audience and no photographs is
-     built at /products/<slug> but listed nowhere, so no /for page may be required
-     to carry it. It may not appear on one either: that is the last violation below. */
-  const isListed = (p) => Array.isArray(p.photos) && p.photos.length > 0 && p.test !== true;
+  /* "Wanted" means a LISTED product with that audience: isListedData, at the top
+     of this file. A product with an audience and no photographs is built at
+     /products/<slug> but listed nowhere, so no /for page may be required to carry
+     it. It may not appear on one either: that is the last violation below. */
   for (const a of declared) {
     const html = pages[a] ?? null;
-    const wanted = data.filter((p) => isListed(p) && p.audience.includes(a)).map((p) => p.slug);
+    const wanted = data.filter((p) => isListedData(p) && p.audience.includes(a)).map((p) => p.slug);
     if (html === null) {
       if (wanted.length > 0) out.push(`audience "${a}" has products but no built page`);
       continue;
@@ -2158,7 +2166,7 @@ function audienceViolations(declared, data, pages) {
     for (const slug of listed) {
       const product = data.find((p) => p.slug === slug);
       if (!product) out.push(`/for/${a} lists "${slug}", which is not in products.json`);
-      else if (!isListed(product)) out.push(`/for/${a} lists "${slug}", which is not listed (no photographs, or a test product)`);
+      else if (!isListedData(product)) out.push(`/for/${a} lists "${slug}", which is not listed (no photographs, or a test product)`);
       else if (product.audience.length === 0) out.push(`/for/${a} lists "${slug}", whose audience is empty`);
       else if (!product.audience.includes(a)) out.push(`/for/${a} lists "${slug}", whose audience does not include "${a}"`);
     }
@@ -2845,7 +2853,113 @@ if (existsSync(DIST)) {
   }
 }
 
-/* ---------- V24 — the campaign switches off the day after endsOn ----------
+/* ---------- V24 — no unlisted product is in the sitemap ----------
+ *
+ * A sitemap offers a URL to a search engine, which makes it a listing like any
+ * grid. A product with no photograph, or flagged test, is listed nowhere; its
+ * page is still built, so a direct link and an order work. The match is the whole
+ * /products/<slug> address, so one slug that begins another is not a hit. */
+
+/** Returns the violations in a sitemap's text. */
+function unlistedInSitemap(xml, slugs) {
+  const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(/\/$/, ""));
+  return slugs
+    .filter((slug) => paths.some((loc) => loc.endsWith(`/products/${slug}`)))
+    .map((slug) => `the sitemap names the unlisted product "${slug}"`);
+}
+
+{
+  const loc = (path) => `<url><loc>https://shop.example${path}</loc></url>`;
+  const cases = [
+    ["only listed products", loc("/") + loc("/products/crew-tee"), ["tee"], null],
+    ["an unlisted product", loc("/products/crush-hat"), ["crush-hat"], '"crush-hat"'],
+    ["an unlisted product with a trailing slash", loc("/products/crush-hat/"), ["crush-hat"], '"crush-hat"'],
+    ["one unlisted among listed", loc("/products/a") + loc("/products/pendant") + loc("/products/b"), ["pendant"], '"pendant"'],
+  ];
+  let ok = 0;
+  for (const [label, xml, slugs, mustSay] of cases) {
+    const found = unlistedInSitemap(xml, slugs);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V24", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustSay))) ok++;
+    else fail("V24", `self-test: ${label} should fail naming ${mustSay}, got: ${found.join("; ") || "no violation"}`);
+  }
+  console.log(`  V24 sitemap self-test ${ok}/${cases.length} fixtures behave (1 passes, ${cases.length - 1} fail by name)`);
+}
+
+if (existsSync(join(DIST, "sitemap.xml"))) {
+  const xml = readFileSync(join(DIST, "sitemap.xml"), "utf8");
+  const found = unlistedInSitemap(xml, UNLISTED_SLUGS);
+  for (const message of found) fail("V24", message);
+  console.log(
+    !xml.includes("<loc>")
+      ? "  V24 unlisted          the sitemap is empty (no site url), so nothing was checked"
+      : `  V24 unlisted          ${UNLISTED_SLUGS.length} unlisted product(s), ${found.length ? `${found.length} IN THE SITEMAP` : "none in the sitemap"}`
+  );
+}
+
+/* ---------- V25 — no product name carries a banned word ----------
+ *
+ * The words are CLAUDE.md's "Banned words" list. V6 is about constructs, and
+ * nothing read product names before this. Whole words only: MOMENTAURA contains
+ * "aura" and is not a use of it.
+ *
+ * The exemption is a PHRASE the owner chose, never the word inside it, so a new
+ * name carrying "signature" or "aura" still fails. The list below is the one in
+ * CLAUDE.md's exemption line, and the two change together. Retired names are read
+ * too: /track and /order-received still print them. */
+
+const BANNED_WORDS = [
+  "elevate", "unlock", "seamless", "supercharge", "effortless", "transform", "curated", "timeless",
+  "luxury", "premium", "bespoke", "signature", "aura", "moments", "journey", "experience", "discover",
+  "founded on a passion for", "born from a love of",
+];
+const EXEMPT_NAMES = ["Signature Jogger", "The Femme Aura", "Auraflex"];
+
+function bannedInNames(items) {
+  const out = [];
+  for (const { slug, name } of items) {
+    const rest = EXEMPT_NAMES.reduce((text, phrase) => text.replace(new RegExp(`\\b${phrase}\\b`, "gi"), " "), name);
+    for (const word of BANNED_WORDS) {
+      if (new RegExp(`\\b${word}\\b`, "i").test(rest)) out.push(`"${slug}" is named "${name}", which uses the banned word "${word}"`);
+    }
+  }
+  return out;
+}
+
+{
+  const cases = [
+    ["a plain name", "The Wordmark: Chest Logo Hoodie", null],
+    ["the shop's own name", "T-shirt, MOMENTAURA chest logo", null],
+    ["an exempt phrase", "The Femme Aura: Graphic Tee", null],
+    ["the old hoodie name", "The Signature: Wordmark Hoodie", '"signature"'],
+    ["the word outside its exempt phrase", "Signature Hoodie", '"signature"'],
+    ["another aura", "Aura Hoodie", '"aura"'],
+    ["a second word beside an exempt phrase", "The Femme Aura: Premium Tee", '"premium"'],
+    ["capitals", "LUXURY TEE", '"luxury"'],
+  ];
+  let ok = 0;
+  for (const [label, name, mustSay] of cases) {
+    const found = bannedInNames([{ slug: "fixture", name }]);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V25", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustSay) && m.includes(name))) ok++;
+    else fail("V25", `self-test: ${label} should fail naming ${mustSay}, got: ${found.join("; ") || "no violation"}`);
+  }
+  console.log(`  V25 names self-test   ${ok}/${cases.length} fixtures behave (${cases.filter((c) => c[2] === null).length} pass, ${cases.filter((c) => c[2] !== null).length} fail by name)`);
+}
+
+{
+  const retired = JSON.parse(readFileSync(join(SRC, "data", "retired.json"), "utf8"));
+  const names = [...PRODUCT_DATA, ...retired];
+  const found = bannedInNames(names);
+  for (const message of found) fail("V25", message);
+  console.log(`  V25 product names     ${names.length} name(s), ${found.length ? `${found.length} BANNED WORD(S)` : "no banned word"}`);
+}
+
+/* ---------- V26 — the campaign switches off the day after endsOn ----------
  *
  * When the campaign's end date passes, the banner, the homepage hero link, the
  * footer link and the product grid on /holiday-offer must switch off by
@@ -2917,11 +3031,11 @@ function campaignExpiryProblems({ strip, offer, index, base, liveLogic }) {
     const found = campaignExpiryProblems(fixture);
     if (mustSay === null) {
       if (found.length === 0) ok++;
-      else fail("V24", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+      else fail("V26", `self-test: ${label} should pass, got: ${found.join("; ")}`);
     } else if (found.some((m) => m.includes(mustSay))) ok++;
-    else fail("V24", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+    else fail("V26", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
   }
-  console.log(`  V24 expiry self-test  ${ok}/${cases.length} fixtures behave (1 passes, ${cases.length - 1} fail by name)`);
+  console.log(`  V26 expiry self-test  ${ok}/${cases.length} fixtures behave (1 passes, ${cases.length - 1} fail by name)`);
 }
 
 {
@@ -2938,8 +3052,8 @@ function campaignExpiryProblems({ strip, offer, index, base, liveLogic }) {
       base: readFileSync(basePath, "utf8"),
       liveLogic: true,
     });
-    for (const msg of found) fail("V24", msg);
-    console.log(`  V24 campaign expiry   the banner, hero, footer and offer page switch off automatically the day after endsOn${found.length ? `, ${found.length} PROBLEM(S)` : ""}`);
+    for (const msg of found) fail("V26", msg);
+    console.log(`  V26 campaign expiry   the banner, hero, footer and offer page switch off automatically the day after endsOn${found.length ? `, ${found.length} PROBLEM(S)` : ""}`);
   }
 }
 
