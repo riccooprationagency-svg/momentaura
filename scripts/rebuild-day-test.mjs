@@ -101,8 +101,9 @@ try {
   check(said === "no flip today", 'the script prints "no flip today" and exits 0', said);
   check(readFileSync(output, "utf8") === "flip=false\n", "the script writes flip=false for the workflow");
 
-  /* startsOn is whatever today is when this runs, so this one is a flip day on
-     every date. A run that straddles midnight EAT could miss; run it again. */
+  /* Both dates are whatever today is when this runs, so this is a flip day on
+     every date, across midnight EAT too: startsOn before it, the day after
+     endsOn after it. */
   const today = eatDay(Date.now());
   writeFileSync(fixture, JSON.stringify({ startsOn: today, endsOn: today }));
   writeFileSync(output, "");
