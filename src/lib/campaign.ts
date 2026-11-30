@@ -1,25 +1,27 @@
 import data from "../data/campaign.json";
 import { categories, isListed, products, type Product } from "./products";
 
-/* The Black November campaign, read once at build and checked before anything
+/* The Holiday offer campaign, read once at build and checked before anything
  * renders from it.
  *
  * Everything the page says is a field here. The slug list is explicit on
- * purpose: "black" is a claim made product by product, never inferred from a
- * colour word in a name, because the cropped hoodie is beige and a wrong claim
- * on a page about colour is the kind a suspicious buyer finds first.
+ * purpose: a wrong claim on a page about an offer is the kind a suspicious buyer
+ * finds first.
  *
  * It throws rather than correcting. A date typed as 2026-11-31, a slug that
  * lost a letter, or a promo percent of 90 is a build that stops, not a page
  * that quietly shows something else.
+ *
+ * When the offer terms have not yet been supplied, startsOn and endsOn remain
+ * null, leaving the campaign NOT live.
  */
 
 export interface Campaign {
   name: string;
-  /** First day, ISO date. */
-  startsOn: string;
-  /** Last day, ISO date. Orders paid through 23:59 EAT count. */
-  endsOn: string;
+  /** First day, ISO date, or null if not yet configured. */
+  startsOn: string | null;
+  /** Last day, ISO date, or null if not yet configured. Orders paid through 23:59 EAT count. */
+  endsOn: string | null;
   slugs: string[];
   /** Exactly four, a subset of slugs, in the order they take their turn. */
   showcase: string[];
@@ -50,11 +52,14 @@ const fail = (message: string): never => {
 };
 
 if (typeof raw.name !== "string" || raw.name.trim() === "") fail(`"name" must be a non-empty string.`);
-if (!isRealDate(raw.startsOn)) fail(`"startsOn" is ${JSON.stringify(raw.startsOn)} — it needs a real ISO date like 2026-11-17.`);
-if (!isRealDate(raw.endsOn)) fail(`"endsOn" is ${JSON.stringify(raw.endsOn)} — it needs a real ISO date like 2026-11-30.`);
-if (raw.startsOn > raw.endsOn) fail(`"startsOn" ${raw.startsOn} is after "endsOn" ${raw.endsOn}.`);
 
-if (!Array.isArray(raw.slugs) || raw.slugs.length === 0) fail(`"slugs" must be a non-empty array.`);
+if (raw.startsOn !== null || raw.endsOn !== null) {
+  if (!isRealDate(raw.startsOn)) fail(`"startsOn" is ${JSON.stringify(raw.startsOn)} — it needs a real ISO date like 2026-12-01.`);
+  if (!isRealDate(raw.endsOn)) fail(`"endsOn" is ${JSON.stringify(raw.endsOn)} — it needs a real ISO date like 2026-12-25.`);
+  if (raw.startsOn > raw.endsOn) fail(`"startsOn" ${raw.startsOn} is after "endsOn" ${raw.endsOn}.`);
+}
+
+if (!Array.isArray(raw.slugs)) fail(`"slugs" must be an array.`);
 const seen = new Set<string>();
 for (const slug of raw.slugs) {
   if (!catalogue.has(slug)) fail(`slug "${slug}" is not in products.json.`);
@@ -62,8 +67,12 @@ for (const slug of raw.slugs) {
   seen.add(slug);
 }
 
-if (!Array.isArray(raw.showcase) || raw.showcase.length !== 4) {
-  fail(`"showcase" must be exactly four slugs, not ${Array.isArray(raw.showcase) ? raw.showcase.length : JSON.stringify(raw.showcase)}.`);
+if (!Array.isArray(raw.showcase)) fail(`"showcase" must be an array.`);
+if (raw.startsOn !== null && raw.endsOn !== null) {
+  if (raw.slugs.length === 0) fail(`"slugs" must be a non-empty array when campaign dates are set.`);
+  if (raw.showcase.length !== 4) {
+    fail(`"showcase" must be exactly four slugs, not ${raw.showcase.length}.`);
+  }
 }
 const shown = new Set<string>();
 for (const slug of raw.showcase) {
@@ -89,9 +98,11 @@ export const campaign: Campaign = raw;
 export const buildDay = (): string =>
   new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** True from startsOn to endsOn inclusive. ISO dates compare as strings. */
-export const campaignLive = (today: string = buildDay()): boolean =>
-  campaign.startsOn <= today && today <= campaign.endsOn;
+/** True from startsOn to endsOn inclusive. ISO dates compare as strings. False when dates are null. */
+export const campaignLive = (today: string = buildDay()): boolean => {
+  if (campaign.startsOn === null || campaign.endsOn === null) return false;
+  return campaign.startsOn <= today && today <= campaign.endsOn;
+};
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = [
@@ -106,19 +117,22 @@ const parts = (iso: string) => {
 };
 
 /** "30 Nov" */
-export const shortDate = (iso: string): string => {
+export const shortDate = (iso: string | null): string => {
+  if (!iso) return "";
   const { month, day } = parts(iso);
   return `${day} ${MONTHS[month]}`;
 };
 
 /** "30 November" */
-export const longDate = (iso: string): string => {
+export const longDate = (iso: string | null): string => {
+  if (!iso) return "";
   const { month, day } = parts(iso);
   return `${day} ${MONTHS_LONG[month]}`;
 };
 
 /** "30 November 2026" */
-export const fullDate = (iso: string): string => {
+export const fullDate = (iso: string | null): string => {
+  if (!iso) return "";
   const { year } = parts(iso);
   return `${longDate(iso)} ${year}`;
 };
@@ -129,7 +143,7 @@ export const fullDate = (iso: string): string => {
  *  stays valid in campaign.json, it just is not offered until it is listed. */
 export const campaignGroups = (): { slug: string; name: string; items: Product[] }[] => {
   const bySlug = new Map(products.map((p) => [p.slug, p]));
-  const items = campaign.slugs.map((s) => bySlug.get(s)!).filter(isListed);
+  const items = campaign.slugs.map((s) => bySlug.get(s)).filter((p): p is Product => p !== undefined && isListed(p));
   return categories
     .map((c) => ({ slug: c.slug, name: c.name, items: items.filter((p) => p.category === c.slug) }))
     .filter((g) => g.items.length > 0);

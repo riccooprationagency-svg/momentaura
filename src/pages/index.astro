@@ -48,7 +48,7 @@ const audienceTiles = audiencesWithPages().map((a) => ({ slug: a, ...AUDIENCE_TI
 // Where the hero's one button goes. While the campaign is live it is the page the
 // strip links to; otherwise the first category page. Never a typed product.
 const cta = stripLive
-  ? { href: "/black-november/", label: "Shop Black November" }
+  ? { href: "/holiday-offer/", label: `Shop ${campaign.name}` }
   : { href: `/${categories[0].slug}/`, label: "See the range" };
 ---
 
@@ -89,9 +89,9 @@ const cta = stripLive
             )
           }
           {
-            stripLive && (
+            stripLive && campaign.endsOn && (
               <>
-                <dt class="docket__label">Black November ends</dt>
+                <dt class="docket__label">{`${campaign.name} ends`}</dt>
                 <dd>{fullDate(campaign.endsOn)}</dd>
               </>
             )

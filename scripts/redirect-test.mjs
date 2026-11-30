@@ -230,6 +230,20 @@ await passes("the canonical host is served, not redirected to itself", `${CANONI
 await passes("a lookalike host ending in the production name is not matched",
   `https://${PRODUCTION_PAGES_HOST}.example.com/`);
 
+/* /black-november redirects to /holiday-offer on both canonical and production hosts. */
+await redirects("the canonical host 301s /black-november to /holiday-offer",
+  `${CANONICAL}/black-november`, `${CANONICAL}/holiday-offer`);
+await redirects("the canonical host 301s /black-november/ (trailing slash) to /holiday-offer",
+  `${CANONICAL}/black-november/`, `${CANONICAL}/holiday-offer`);
+await redirects("/black-november preserves query parameters",
+  `${CANONICAL}/black-november?ref=wa&code=1`, `${CANONICAL}/holiday-offer?ref=wa&code=1`);
+await redirects("the production pages host 301s /black-november to the canonical /holiday-offer",
+  `${prod}/black-november`, `${CANONICAL}/holiday-offer`);
+await redirects("a HEAD on /black-november redirects the same way",
+  `${CANONICAL}/black-november`, `${CANONICAL}/holiday-offer`, "HEAD");
+await passes("a POST to /black-november is never redirected into losing its body",
+  `${CANONICAL}/black-november`, "POST");
+
 await passes("THE M-PESA CALLBACK ON THE pages.dev HOST IS NEVER REDIRECTED",
   `${prod}/api/mpesa/callback/token`, "POST");
 await passes("the STK push endpoint is never redirected", `${prod}/api/mpesa/stk`, "POST");

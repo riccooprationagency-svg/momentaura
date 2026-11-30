@@ -1,5 +1,5 @@
 ---
-// A one-line entry to /black-november/, shown only while the campaign is live.
+// A one-line entry to /holiday-offer/, shown only while the campaign is live.
 //
 // Everything it says is read from src/data/campaign.json through src/lib/campaign,
 // the same source the campaign page uses, and the live/ended decision is that
@@ -21,8 +21,8 @@ const live = campaignLive();
       <div class="strip__bar">
         <div class="wrap strip__inner">
           <p class="strip__name">{campaign.name}</p>
-          <p class="strip__window">{`To ${shortDate(campaign.endsOn)}`}</p>
-          <a class="strip__link" href="/black-november/">See the offers</a>
+          {campaign.endsOn && <p class="strip__window">{`To ${shortDate(campaign.endsOn)}`}</p>}
+          <a class="strip__link" href="/holiday-offer/">See the offers</a>
         </div>
       </div>
     </div>

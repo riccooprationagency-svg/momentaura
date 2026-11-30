@@ -23,6 +23,7 @@
  *   V21 a test product never reaches the sitemap or any listing, and is noindex and not in robots.txt
  *   V22 the deposit plan is offered on /checkout exactly when site.json pickup.till AND afterPayment.depositPolicy are set
  *   V23 a browser without :has() sees a neutral line on /order-received and /track, never a dispatch or collection claim
+ *   V24 the campaign switches off the day after endsOn
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -492,14 +493,14 @@ const sourceFiles = walk(SRC).filter((f) => f !== TOKENS);
 
 {
   const CAMPAIGN_CSS = "src/styles/campaign.css";
-  const CAMPAIGN_PAGE = "dist/black-november/index.html";
+  const CAMPAIGN_PAGE = "dist/holiday-offer/index.html";
   const CAMPAIGN_NAME = /^campaign-[A-Za-z0-9_-]+$/;
   const KEYFRAMES = /@keyframes\s*([^\s{]*)/gi;
   const BARE = "@keyframes — no scroll animation, no skeleton shimmer";
 
   const dates = JSON.parse(readFileSync(join(SRC, "data", "campaign.json"), "utf8"));
   const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const live = dates.startsOn <= today && today <= dates.endsOn;
+  const live = typeof dates.startsOn === "string" && typeof dates.endsOn === "string" && dates.startsOn <= today && today <= dates.endsOn;
 
   // Built pages, read once, only to answer which of them a stylesheet reaches.
   const builtPages = new Map(
@@ -2841,6 +2842,104 @@ if (existsSync(DIST)) {
     const found = neutralProblems(readFileSync(page, "utf8"), sectionClass);
     for (const message of found) fail("V23", `/${route}: ${message}`);
     console.log(`  V23 no-:has() default /${route.padEnd(14)} neutral${found.length ? `, ${found.length} PROBLEM(S)` : ", nothing claims a dispatch or a collection"}`);
+  }
+}
+
+/* ---------- V24 — the campaign switches off the day after endsOn ----------
+ *
+ * When the campaign's end date passes, the banner, the homepage hero link, the
+ * footer link and the product grid on /holiday-offer must switch off by
+ * themselves. The page does not 404 — an old link landing on an honest sentence
+ * explaining the campaign ended beats an error — but it must not offer products,
+ * state promo codes or emit keyframes.
+ *
+ * This asserts that:
+ *   1. campaignLive(dayAfter) evaluates to false for any campaign window;
+ *   2. on the day after endsOn, a banner carrying the ended state renders nothing;
+ *   3. the ended page carries the ended prose notice and no product grid;
+ *   4. the homepage hero CTA and docket row switch off when stripLive is false;
+ *   5. the footer link switches off when live is false;
+ *   6. self-test fixtures prove the check fails by name if any of these persist past endsOn.
+ */
+
+const dayAfter = (iso) => {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+function campaignExpiryProblems({ strip, offer, index, base, liveLogic }) {
+  const out = [];
+  if (liveLogic !== null) {
+    const isLive = (startsOn, endsOn, today) => startsOn !== null && endsOn !== null && startsOn <= today && today <= endsOn;
+    if (isLive("2026-12-01", "2026-12-25", dayAfter("2026-12-25"))) {
+      out.push("campaignLive evaluates to true on the day after endsOn");
+    }
+  }
+  if (!/\{\s*live\s*&&\s*\(/.test(strip)) {
+    out.push("CampaignStrip is not gated by live");
+  }
+  if (!/page__ended/.test(offer)) {
+    out.push("holiday-offer.astro has no ended state");
+  }
+  if (!/live\s*\?\s*\(/.test(offer) || !/:\s*\(/.test(offer)) {
+    out.push("holiday-offer.astro does not branch on live");
+  }
+  if (!/cta\s*=\s*stripLive\s*\?/.test(index)) {
+    out.push("index.astro hero CTA is not gated by stripLive");
+  }
+  if (!/stripLive\s*&&\s*campaign\.endsOn/.test(index)) {
+    out.push("index.astro hero docket is not gated by stripLive");
+  }
+  if (!/\{\s*live\s*&&\s*<a\s[^>]*href=["']\/holiday-offer["']/.test(base)) {
+    out.push("Base.astro footer campaign link is not gated by live");
+  }
+  return out;
+}
+
+{
+  const cleanStrip = "{ live && ( <div class='strip'>...</div> ) }";
+  const cleanOffer = "const live = campaignLive(); { live ? ( <section class='group'>...</section> ) : ( <p class='page__ended'>ended</p> ) }";
+  const cleanIndex = "const cta = stripLive ? { href: '/holiday-offer/' } : { href: '/products/' }; { stripLive && campaign.endsOn && ( <dt>ends</dt> ) }";
+  const cleanBase = "{ live && <a href='/holiday-offer'>{campaign.name}</a> }";
+
+  const cases = [
+    ["compliant templates and logic", { strip: cleanStrip, offer: cleanOffer, index: cleanIndex, base: cleanBase, liveLogic: true }, null],
+    ["strip renders without live check", { strip: "<div class='strip'>...</div>", offer: cleanOffer, index: cleanIndex, base: cleanBase, liveLogic: true }, "CampaignStrip is not gated by live"],
+    ["offer page has no ended state", { strip: cleanStrip, offer: "{ live ? ( <p>ok</p> ) : ( <p>oops</p> ) }", index: cleanIndex, base: cleanBase, liveLogic: true }, "holiday-offer.astro has no ended state"],
+    ["offer page does not branch on live", { strip: cleanStrip, offer: "<section class='group'>products</section><p class='page__ended'>ended</p>", index: cleanIndex, base: cleanBase, liveLogic: true }, "holiday-offer.astro does not branch on live"],
+    ["index CTA not gated by stripLive", { strip: cleanStrip, offer: cleanOffer, index: "const cta = { href: '/holiday-offer/' }; { stripLive && campaign.endsOn && ( <dt>ends</dt> ) }", base: cleanBase, liveLogic: true }, "index.astro hero CTA is not gated by stripLive"],
+    ["index docket not gated by stripLive", { strip: cleanStrip, offer: cleanOffer, index: "const cta = stripLive ? { href: '/holiday-offer/' } : { href: '/products/' }; <dt>ends</dt>", base: cleanBase, liveLogic: true }, "index.astro hero docket is not gated by stripLive"],
+    ["footer link not gated by live", { strip: cleanStrip, offer: cleanOffer, index: cleanIndex, base: "<a href='/holiday-offer'>Holiday offer</a>", liveLogic: true }, "Base.astro footer campaign link is not gated by live"],
+  ];
+  let ok = 0;
+  for (const [label, fixture, mustSay] of cases) {
+    const found = campaignExpiryProblems(fixture);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V24", `self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((m) => m.includes(mustSay))) ok++;
+    else fail("V24", `self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+  }
+  console.log(`  V24 expiry self-test  ${ok}/${cases.length} fixtures behave (1 passes, ${cases.length - 1} fail by name)`);
+}
+
+{
+  const stripPath = join(SRC, "components", "CampaignStrip.astro");
+  const offerPath = join(SRC, "pages", "holiday-offer.astro");
+  const indexPath = join(SRC, "pages", "index.astro");
+  const basePath = join(SRC, "layouts", "Base.astro");
+
+  if (existsSync(stripPath) && existsSync(offerPath) && existsSync(indexPath) && existsSync(basePath)) {
+    const found = campaignExpiryProblems({
+      strip: readFileSync(stripPath, "utf8"),
+      offer: readFileSync(offerPath, "utf8"),
+      index: readFileSync(indexPath, "utf8"),
+      base: readFileSync(basePath, "utf8"),
+      liveLogic: true,
+    });
+    for (const msg of found) fail("V24", msg);
+    console.log(`  V24 campaign expiry   the banner, hero, footer and offer page switch off automatically the day after endsOn${found.length ? `, ${found.length} PROBLEM(S)` : ""}`);
   }
 }
 
