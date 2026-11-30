@@ -541,14 +541,16 @@ Test on a real phone on mobile data before every deploy. Not on wifi.
 - **V4 counts the scripts, and it is a budget rather than an absence.** It asserted zero
   JavaScript until step 7 shipped the cart — the one exception this file has always
   named — so it moved from absence to containment rather than being relaxed: exactly one
-  `.js` in `dist/`, named `cart.<hash>.js`, under 7KB, referenced by that same one URL
+  `.js` in `dist/`, named `cart.<hash>.js`, under 7.5KB, referenced by that same one URL
   from every page, and no inline `<script>` body anywhere in the output. Absence needs no
   judgement and a budget nobody counts becomes a comment, which is why the loosening had
   to buy a tighter rule somewhere else.
-  **The byte budget has moved twice — 5KB to 6.5KB at step 8, 6.5KB to 7KB at step 10.**
-  Step 8 paid for the checkout submit and the confirmation screen; step 10 paid for order
-  lookup, the sixth job this one script does. Both raises are argued in `verify.mjs`
-  beside the constant, and that is the only place either may ever be argued.
+  **The byte budget has moved three times — 5KB to 6.5KB at step 8, 6.5KB to 7KB at step
+  10, 7KB to 7.5KB at step 13 — and 7.5KB is final.** Step 8 paid for the checkout submit
+  and the confirmation screen; step 10 paid for order lookup, the sixth job this one script
+  does; step 13 paid for the payment-status poll on the confirmation screen. Every raise is
+  argued in `verify.mjs` beside the constant, and that is the only place the number may
+  ever be argued.
   **Shrink first, and shrink more than you raise.** Step 10 removed roughly 930 bytes —
   one `q()` for thirty-one `querySelector` calls, one constant for nine `"aria-disabled"`
   literals, one `send()` for both forms' fetch-and-busy-button dance, one `clearErrors()`,
@@ -594,9 +596,9 @@ Test on a real phone on mobile data before every deploy. Not on wifi.
   "paid" — through the same `/api/mpesa/status` endpoint and `settle()` path the callback
   itself uses, so the two cannot disagree about what counts as paid
 - **Colours and sizes widen the cart's stored shape, on purpose, and it is still only labels.**
-  A product with `colours` in `products.json` is ordered from its own page, and its cart
-  line is keyed `slug|colour|size`; a product without colours is keyed by its slug alone,
-  exactly as before, and still takes its size on the checkout form. The cart still holds
+  A product with `colours` or `sizes` in `products.json` is ordered from its own page, and
+  its cart line is keyed `slug|colour|size`, the colour empty where there is none
+  (`slug||M`); a product with neither is keyed by its slug alone. The cart still holds
   no name, price or stock: a colour and a size are two labels, matched against the rows
   the page rendered at build time (a key with no row is dropped) and again by
   `functions/api/_order.js` against the catalogue, which refuses a colour or size that is
@@ -606,8 +608,9 @@ Test on a real phone on mobile data before every deploy. Not on wifi.
   item, so an order for a product later removed from the catalogue still reads as what was bought. The editable
   surface is `src/data/products.json` (`colours`, `sizes[].available`, `colours[].photos`)
   and the allowed labels are `src/data/options.json`. This reverses two earlier statements:
-  that the cart stores slug and quantity only, and that the size is chosen at checkout for
-  every sized product. Both still hold for a product with no colours.
+  that the cart stores slug and quantity only, and that the size is chosen at checkout.
+  Neither the checkout form nor the server takes a size any other way: a line saved before
+  this, a sized product keyed by its slug alone, has no row on `/order` and is dropped.
 - **`node scripts/mpesa-test.mjs` and `node scripts/track-test.mjs` guard the money and
   access paths, and both run on every commit.** `functions/` sits outside the Astro build:
   `contrast.mjs` reads `tokens.css` and `verify.mjs` walks `src/` and `dist/`, so a broken
