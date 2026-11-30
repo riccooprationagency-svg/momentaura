@@ -9,7 +9,7 @@
 # replace the local hook: the hook catches a mistake before it is committed,
 # CI catches it after, on `main`, where the cost of catching it late is highest.
 #
-# Mirrors scripts/pre-commit exactly — same build, same five scripts, same
+# Mirrors scripts/pre-commit exactly — same build, same scripts, same
 # order — so "it failed in CI" and "it failed locally" are never two different
 # claims about the same commit.
 name: Gates
@@ -56,3 +56,5 @@ jobs:
       # fail-closed access to buyer data, order listing, and alert dispatch to
       # Telegram and email.
       - run: node scripts/admin-test.mjs
+      # The scheduled rebuild's date rule: which days call the deploy hook.
+      - run: node scripts/rebuild-day-test.mjs

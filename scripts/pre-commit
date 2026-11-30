@@ -63,5 +63,9 @@ node scripts/redirect-test.mjs
 # Telegram and email.
 node scripts/admin-test.mjs
 
+# The scheduled rebuild's date rule. A wrong "no" leaves an expired offer on the
+# site with nothing failing anywhere.
+node scripts/rebuild-day-test.mjs
+
 echo "  gates passed."
 echo ""
