@@ -583,11 +583,15 @@ for (const slug of Object.keys(CATEGORY_COPY)) {
   }
 }
 
-/* /black-november is a page of its own at the root, beside [category].astro. A
+/* /holiday-offer is a page of its own at the root, beside [category].astro. A
  * category with that slug would be two routes for one address. Astro prefers the
- * static one, so the category's page would vanish without an error. */
+ * static one, so the category's page would vanish without an error.
+ * /black-november is also reserved for the redirect. */
+if (Object.hasOwn(CATEGORY_COPY, "holiday-offer")) {
+  throw new Error(`CATEGORY_COPY key "holiday-offer" is the campaign page's address. A category cannot take it.`);
+}
 if (Object.hasOwn(CATEGORY_COPY, "black-november")) {
-  throw new Error(`CATEGORY_COPY key "black-november" is the campaign page's address. A category cannot take it.`);
+  throw new Error(`CATEGORY_COPY key "black-november" is reserved for the campaign redirect. A category cannot take it.`);
 }
 
 /** Listed products for an audience, in catalogue order. */

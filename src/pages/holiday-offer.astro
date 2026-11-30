@@ -1,0 +1,137 @@
+---
+// Holiday offer listing.
+//
+// Everything on it is read from src/data/campaign.json through src/lib/campaign,
+// which validates dates and slugs. Nothing here reads the clock in a browser;
+// the date is read once, at build.
+//
+// After endsOn (or when terms are not live) the page still builds and says so,
+// in prose, with a way back to the shop. It does not 404, because a link someone
+// sent on WhatsApp should land on an honest sentence rather than an error.
+import Base from "../layouts/Base.astro";
+import DispatchRule from "../components/DispatchRule.astro";
+import ProductCard from "../components/ProductCard.astro";
+import { campaign, campaignGroups, campaignLive, longDate, shortDate } from "../lib/campaign";
+import { systemFor } from "../lib/products";
+
+const live = campaignLive();
+const groups = campaignGroups();
+const ends = campaign.endsOn ? longDate(campaign.endsOn) : null;
+
+/* The page chrome follows the same rule a product does: derived from the
+   photographs, never stored. systemFor() is per product, and a listing holds
+   several, so the page goes dark only when every product on it would. */
+const system = groups.length > 0 && groups.every((g) => g.items.every((p) => systemFor(p) === "dark")) ? "dark" : "light";
+---
+
+<Base
+  system={system}
+  title={`${campaign.name} — MomentAura`}
+  description={live
+    ? (ends ? `${campaign.name}, to ${ends}.` : `${campaign.name}.`)
+    : (ends ? `${campaign.name} ended on ${ends}.` : `${campaign.name} is not live.`)}
+>
+  <div class="wrap page">
+    <header class="page__head">
+      <h1 class="page__heading">{campaign.name}</h1>
+    </header>
+
+    {
+      live ? (
+        <>
+          {campaign.endsOn && (
+            <div class="page__rule">
+              <DispatchRule label={`To ${shortDate(campaign.endsOn)}`} />
+            </div>
+          )}
+
+          {campaign.promoPublic && campaign.promoCode && (
+            <p class="page__code">
+              Use <span class="page__mono">{campaign.promoCode}</span> at checkout{ends ? `, until ${ends}` : ""}.
+            </p>
+          )}
+
+          {groups.map((group) => (
+            <section class="group" aria-labelledby={`group-${group.slug}`}>
+              <h2 class="group__heading" id={`group-${group.slug}`}>{group.name}</h2>
+              <div class="grid">
+                {group.items.map((product) => <ProductCard product={product} />)}
+              </div>
+            </section>
+          ))}
+        </>
+      ) : (
+        <p class="page__ended">
+          {ends ? `${campaign.name} ended on ${ends}. ` : `${campaign.name} is not live. `}<a href="/">Back to the shop</a>.
+        </p>
+      )
+    }
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-block: var(--s-56) var(--s-80);
+  }
+
+  .page__head {
+    margin-block-end: var(--s-28);
+  }
+
+  .page__heading {
+    font-size: var(--t-heading);
+    line-height: var(--lh-display);
+    text-transform: uppercase;
+    font-weight: var(--w-medium);
+  }
+
+  .page__rule {
+    margin-block-end: var(--s-40);
+  }
+
+  /* Prose is Archivo; only data goes mono. */
+  .page__code,
+  .page__ended {
+    font-size: var(--t-body-sm);
+    line-height: var(--lh-ui);
+    max-width: var(--measure);
+    margin-block-end: var(--s-56);
+  }
+
+  .page__mono {
+    font-family: var(--font-mono);
+    letter-spacing: var(--tr-docket);
+  }
+
+  .group + .group {
+    margin-block-start: var(--s-80);
+  }
+
+  .group__heading {
+    font-size: var(--t-label);
+    line-height: 1.4;
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    font-weight: var(--w-medium);
+    color: var(--fg-muted);
+    margin-block-end: var(--s-20);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--s-40) var(--s-20);
+  }
+
+  @media (min-width: 640px) {
+    .grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 900px) {
+    .grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

@@ -69,6 +69,25 @@ export async function onRequest(context) {
   const { request } = context;
   const url = new URL(request.url);
 
+  /* /black-november replaced by /holiday-offer. 301 redirect so old links,
+     bookmarks and WhatsApp shares land on the new offer. */
+  const isBlackNovember =
+    (request.method === "GET" || request.method === "HEAD") &&
+    (url.pathname === "/black-november" || url.pathname === "/black-november/");
+
+  if (isBlackNovember) {
+    const target = new URL(CANONICAL_ORIGIN);
+    target.pathname = "/holiday-offer";
+    target.search = url.search;
+    return new Response(null, {
+      status: 301,
+      headers: {
+        Location: target.toString(),
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   const redirect =
     url.hostname === PRODUCTION_PAGES_HOST &&
     (request.method === "GET" || request.method === "HEAD") &&

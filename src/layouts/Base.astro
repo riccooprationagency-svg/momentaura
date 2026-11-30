@@ -247,7 +247,7 @@ const ld = JSON.stringify(organizationLd()).replace(/</g, "\\u003c");
              other footer link. */
           (categories.length > 0 || AUDIENCE_LINKS.length > 0) && (
             <nav class="foot__links" aria-label="Shop">
-              {live && <a href="/black-november">{campaign.name}</a>}
+              {live && <a href="/holiday-offer">{campaign.name}</a>}
               {AUDIENCE_LINKS.map((a) => (
                 <a href={a.href}>{a.label}</a>
               ))}
