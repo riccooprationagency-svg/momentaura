@@ -35,7 +35,7 @@
  */
 
 import type { APIRoute } from "astro";
-import { audiencesWithPages, categories, products } from "../lib/products";
+import { audiencesWithPages, categories, listed } from "../lib/products";
 import { origin } from "../lib/site";
 
 /* Named, not globbed. A glob over src/pages would sweep in the transactional
@@ -57,8 +57,9 @@ export const GET: APIRoute = () => {
         ...STATIC,
         ...categories.map((category) => `/${category.slug}`),
         ...audiencesWithPages().map((audience) => `/for/${audience}`),
-        /* A test product is never offered to a crawler. */
-        ...products.filter((product) => product.test !== true).map((product) => `/products/${product.slug}`),
+        /* Listed products only (isListed): no test product, and none without a
+           photograph. Those pages are still built and reachable by link. */
+        ...listed.map((product) => `/products/${product.slug}`),
       ];
 
   /* No <lastmod>, <changefreq> or <priority>. Every one of them would be a
