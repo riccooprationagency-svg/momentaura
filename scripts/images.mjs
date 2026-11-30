@@ -296,13 +296,20 @@ for (const [index, { file, alt }] of sources.entries()) {
 
   /* No upscaling. A 1200px rendition generated from an 800px frame is a file
      claiming a detail it does not have, on a site whose whole argument is that
-     what it says can be checked. Any phone camera since about 2015 clears this. */
-  const largest = WIDTHS[WIDTHS.length - 1];
-  if (cropW < largest) {
+     what it says can be checked. Any phone camera since about 2015 clears this.
+
+     One narrower case, for a render only (photoKind "render" in products.json,
+     set there before this runs): it gets the widths that fit inside it and no
+     others, so a 1024px render ships at 400 and 800. It still needs BASE, which
+     is what <img src> points at. A photograph needs every width. */
+  const render = product.photoKind === "render";
+  const widths = render ? WIDTHS.filter((width) => width <= cropW) : WIDTHS;
+  const needed = render ? BASE : WIDTHS[WIDTHS.length - 1];
+  if (cropW < needed) {
     die(
-      `${basename(file)} is ${w}x${h}. A 3:4 crop of it is ${cropW}x${cropH}, and the\n` +
-        `  largest rendition is ${largest}x${Math.round(largest * RATIO)}. Upscaling would invent detail.\n` +
-        `  Shoot or export at ${Math.round(largest * RATIO)}px on the short edge or better.`
+      `${basename(file)} is ${w}x${h}. A 3:4 crop of it is ${cropW}x${cropH}, and a ${render ? "render" : "photograph"}\n` +
+        `  needs ${needed}x${Math.round(needed * RATIO)}. Upscaling would invent detail.\n` +
+        `  Export it at least ${needed}px wide at 3:4.`
     );
   }
 
@@ -312,6 +319,7 @@ for (const [index, { file, alt }] of sources.entries()) {
      photographer framing to 3:4 gets back what they framed. */
   const trimmed = w - cropW > h - cropH ? `${w - cropW}px off the width` : `${h - cropH}px off the height`;
   report.push(`  ${basename(file)}  ${w}x${h} -> 3:4 centre crop, ${w === cropW && h === cropH ? "nothing trimmed" : trimmed}`);
+  if (widths.length < WIDTHS.length) report.push(`    render ${cropW}px wide after the crop: widths ${widths.join(", ")} only`);
 
   /* One resize, not a crop followed by a scale. `fit: "cover"` at a 3:4 target
      already takes the centred 3:4 window out of the frame and scales it, and a
@@ -320,7 +328,7 @@ for (const [index, { file, alt }] of sources.entries()) {
      what the crop discards, which is a different job from doing it. */
   let base = null;
 
-  for (const width of WIDTHS) {
+  for (const width of widths) {
     const height = Math.round(width * RATIO);
 
     for (const [ext, encode] of [
@@ -356,7 +364,10 @@ for (const [index, { file, alt }] of sources.entries()) {
     }
   }
 
-  photos.push({ src: base.src, alt, width: base.width, height: base.height });
+  /* "widths" is written only when a width was left out, so a full set reads as it
+     always has. Gallery.astro and V27 take an entry without it to mean all three. */
+  const capped = widths.length < WIDTHS.length ? { widths } : {};
+  photos.push({ src: base.src, alt, width: base.width, height: base.height, ...capped });
 }
 
 /* ---------- prune ---------- */
