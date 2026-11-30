@@ -88,6 +88,26 @@ export async function onRequest(context) {
     });
   }
 
+  /* The Men and Women pages were removed; Gifts is the one audience page. Same
+     shape as /black-november above. */
+  const isRemovedAudience =
+    (request.method === "GET" || request.method === "HEAD") &&
+    (url.pathname === "/for/men" || url.pathname === "/for/men/" ||
+      url.pathname === "/for/women" || url.pathname === "/for/women/");
+
+  if (isRemovedAudience) {
+    const target = new URL(CANONICAL_ORIGIN);
+    target.pathname = "/for/gift";
+    target.search = url.search;
+    return new Response(null, {
+      status: 301,
+      headers: {
+        Location: target.toString(),
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   const redirect =
     url.hostname === PRODUCTION_PAGES_HOST &&
     (request.method === "GET" || request.method === "HEAD") &&

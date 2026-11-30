@@ -2146,7 +2146,7 @@ function categoryViolations(declared, inData, pages, everyInData = inData) {
  * and the card renders perfectly.
  */
 
-/** pages: { men: html|null, women: html|null } for every declared audience. */
+/** pages: { gift: html|null }, one entry for every declared audience. */
 function audienceViolations(declared, data, pages) {
   const out = [];
   /* "Wanted" means a LISTED product with that audience: isListedData, at the top

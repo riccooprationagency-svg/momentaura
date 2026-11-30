@@ -95,11 +95,11 @@ const NAV = [
   { href: "/contact", label: "Contact" },
 ];
 
-/* Men and women, only for an audience that has a page. The same helper the
-   route's getStaticPaths reads, so a link here cannot outlive its page. */
+/* Gifts, only while it has a page. The same helper the route's getStaticPaths
+   reads, so a link here cannot outlive its page. */
 const AUDIENCE_LINKS = audiencesWithPages().map((a) => ({
   href: `/for/${a}`,
-  label: a === "men" ? "Men" : a === "women" ? "Women" : "Gifts",
+  label: { gift: "Gifts" }[a],
 }));
 
 const FOOTER = [

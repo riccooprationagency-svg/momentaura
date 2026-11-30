@@ -80,7 +80,7 @@ export const COLOUR_LABELS: readonly string[] = options.colours;
 export const sizeName = (label: string): string =>
   (options.sizeNames as Record<string, string>)[label] ?? label;
 
-export const AUDIENCES = ["men", "women", "gift"] as const;
+export const AUDIENCES = ["gift"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 export interface Product {
@@ -97,7 +97,7 @@ export interface Product {
   name: string;
   category: string;
   /** Who a listing page may say a product is for. Explicit, never inferred from
-   *  a name; [] means it appears on neither audience page. */
+   *  a name; [] means it appears on no audience page. */
   audience: Audience[];
   price: number;
   material: string | null;
@@ -306,7 +306,7 @@ for (const product of products) {
   }
 
   /* Audience is explicit like sizes: an absent key is an error, [] is a valid
-     answer, and anything but a de-duplicated list of the two known strings
+     answer, and anything but a de-duplicated list of the known strings
      fails by slug. */
   if (!Array.isArray(product.audience)) {
     throw new Error(`products.json: "${product.slug}" has no audience array. Use [] for none.`);
@@ -314,7 +314,7 @@ for (const product of products) {
   const seen = new Set<string>();
   for (const a of product.audience) {
     if (!(AUDIENCES as readonly unknown[]).includes(a)) {
-      throw new Error(`products.json: "${product.slug}" audience holds ${JSON.stringify(a)} — only "men", "women" and "gift" are allowed.`);
+      throw new Error(`products.json: "${product.slug}" audience holds ${JSON.stringify(a)} — only "gift" is allowed.`);
     }
     if (seen.has(a)) throw new Error(`products.json: "${product.slug}" audience repeats "${a}".`);
     seen.add(a);
@@ -590,9 +590,9 @@ export const categories: Category[] = Object.entries(CATEGORY_COPY)
   .filter(([slug]) => present.has(slug))
   .map(([slug, copy]) => ({ slug, ...copy }));
 
-/* The two vocabularies share a URL space only if they never collide: /men is a
- * category page, /for/men an audience page, and a category called "men" would
- * make the name mean two things. */
+/* The two vocabularies share a URL space only if they never collide: /gift would
+ * be a category page, /for/gift is an audience page, and a category called "gift"
+ * would make the name mean two things. */
 for (const slug of Object.keys(CATEGORY_COPY)) {
   if ((AUDIENCES as readonly string[]).includes(slug)) {
     throw new Error(`CATEGORY_COPY key "${slug}" is also an audience. The two vocabularies must never collide.`);
