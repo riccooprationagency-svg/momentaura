@@ -1045,7 +1045,10 @@
     "slug": "tracksuit-sleeve-stripes-m-logo",
     "name": "Velocity Set: Hoodie & Jogger Set",
     "category": "tracksuits",
-    "audience": [],
+    "audience": [
+      "men",
+      "gift"
+    ],
     "price": 6200,
     "material": "Cotton Kings collection",
     "fabricWeight": null,
@@ -1055,7 +1058,38 @@
     "dispatch": "Nairobi",
     "stock": 20,
     "stockCountedAt": "2026-11-18T22:59:07+03:00",
-    "photos": [],
+    "photos": [
+      {
+        "src": "/img/tracksuit-sleeve-stripes-m-logo-1-800.ee973411.webp",
+        "alt": "Render of a man in a black MOMENTAURA hoodie and joggers with yellow stripes on the sleeves, white sneakers, standing front on against a light grey studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tracksuit-sleeve-stripes-m-logo-2-800.b13a1792.webp",
+        "alt": "Render of the Velocity Set, front on, sunglasses on, both hands in pockets, brown studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tracksuit-sleeve-stripes-m-logo-3-800.693f69c7.webp",
+        "alt": "Render of the Velocity Set at a three-quarter angle, both hands in pockets, brown studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      }
+    ],
     "sizes": [
       {
         "label": "S",
@@ -1077,7 +1111,8 @@
         "chestCm": null,
         "lengthCm": null
       }
-    ]
+    ],
+    "photoKind": "render"
   },
   {
     "slug": "tracksuit-m-logo",
@@ -1100,22 +1135,64 @@
     "stockCountedAt": "2026-11-17T19:42:00+03:00",
     "photos": [
       {
-        "src": "/img/tracksuit-m-logo-1-800.f5e83414.webp",
-        "alt": "Render of a man in a black MOMENTAURA hoodie and joggers with a white M on the leg, full length",
+        "src": "/img/tracksuit-m-logo-1-800.cd8993ce.webp",
+        "alt": "Render of a man in a black MOMENTAURA hoodie and joggers, white sneakers, standing front on against a light grey studio backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       },
       {
-        "src": "/img/tracksuit-m-logo-2-800.e68bc5fd.webp",
-        "alt": "Render of a man from behind in a black hoodie and joggers, grey studio backdrop",
+        "src": "/img/tracksuit-m-logo-2-800.4e4d5bd9.webp",
+        "alt": "Render of the Foundation Set from the front, slightly turned, light grey studio backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       },
       {
-        "src": "/img/tracksuit-m-logo-3-800.a49cc48c.webp",
-        "alt": "Render of a man in side profile in a black hoodie and joggers with a white M on the thigh, grey studio backdrop",
+        "src": "/img/tracksuit-m-logo-3-800.baaea797.webp",
+        "alt": "Render of the Foundation Set at a three-quarter angle, the white M mark on the left leg, light grey studio backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tracksuit-m-logo-4-800.73a30f33.webp",
+        "alt": "Render of the Foundation Set from the side, light grey studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tracksuit-m-logo-5-800.0023280f.webp",
+        "alt": "Render of the Foundation Set from behind, light grey studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tracksuit-m-logo-6-800.0084b5d7.webp",
+        "alt": "Render of the chest of the Foundation hoodie, MOMENTAURA wordmark and drawcords, light grey studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
