@@ -34,6 +34,7 @@ import { readFileSync, writeFileSync, mkdirSync, cpSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { stripTypeScriptTypes } from "node:module";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API = join(ROOT, "functions", "api");
@@ -835,51 +836,76 @@ await check("push responses are never cached", async () => {
 });
 
 /* ================= sizes — checked against the product's own list =================
-   The checkout form posts a size as its own field, size-<slug>, from a native
-   <select> on that line. The cart script never sees it. */
+   The size is chosen on the product page and rides on the item. The cart sends an
+   empty colour for a product that has none. */
 
-const SIZED = { ...ORDER, items: [{ slug: "sized-tee", qty: 1 }] };
+const sized = (...items) => ({ ...ORDER, items: items.map((item) => ({ slug: "sized-tee", qty: 1, colour: "", ...item })) });
 
-for (const [label, extra] of [
-  ["no size at all", {}],
-  ["an empty size", { "size-sized-tee": "" }],
-  ["a size the product is not made in", { "size-sized-tee": "XXL" }],
-  ["a size in the wrong case", { "size-sized-tee": "m" }],
-  ["a size that is not a string", { "size-sized-tee": 1 }],
-  ["a size given as an object", { "size-sized-tee": { label: "M" } }],
-  ["a size sent inside the item instead of the form field", { items: [{ slug: "sized-tee", qty: 1, size: "M" }] }],
+const refusedSize = async (body) => {
+  const res = await push(body);
+  eq(res.status, 400, "status");
+  const answer = await res.json();
+  eq(answer.field, "items", "named on the order");
+  has(answer.message, "Choose a size for the Sized tee", "says what to do");
+  eq(pushes.length, 0, "nothing was pushed");
+  eq(kv.store.size, 0, "no order record was written");
+};
+
+for (const [label, item] of [
+  ["missing", {}],
+  ["empty", { size: "" }],
+  ["unknown", { size: "XXL" }],
+  ["in the wrong case", { size: "m" }],
+  ["not a string", { size: 1 }],
+  ["given as an object", { size: { label: "M" } }],
 ]) {
-  await check(`A SIZED PRODUCT WITHOUT A VALID SIZE IS REFUSED: ${label}`, async () => {
-    const res = await push({ ...SIZED, ...extra });
-    eq(res.status, 400, "status");
-    const body = await res.json();
-    eq(body.field, "size-sized-tee", "names the line's own size field");
-    has(body.message, "Choose a size for the Sized tee", "says what to do");
-    eq(pushes.length, 0, "nothing was pushed");
-    eq(kv.store.size, 0, "no order record was written");
-  });
+  await check(`A SIZED PRODUCT WITHOUT A VALID SIZE IS REFUSED: the size is ${label}`, () => refusedSize(sized(item)));
 }
 
-await check("a valid size is pushed at the catalogue price and stored on the record", async () => {
-  const res = await push({ ...SIZED, items: [{ slug: "sized-tee", qty: 2 }], "size-sized-tee": "L" });
+await check("THE OLD PAYLOAD SHAPE IS NOT ACCEPTED: a size posted as size-<slug> is not read", () =>
+  refusedSize({ ...ORDER, items: [{ slug: "sized-tee", qty: 1 }], "size-sized-tee": "M" }));
+
+await check("a valid size is pushed at the catalogue price and stored on the record, with no colour key", async () => {
+  const res = await push(sized({ size: "L", qty: 2, price: 1 }));
   eq(res.status, 200, "status");
-  eq(pushes[0].Amount, 1800, "2 x 900, Nairobi CBD is free");
+  eq(pushes[0].Amount, 1800, "2 x 900, Nairobi CBD is free, the client's price is not read");
   eq((await record()).items, [{ slug: "sized-tee", qty: 2, size: "L", name: "Sized tee", unitPrice: 900 }], "record items");
 });
 
-await check("a size posted for a product made in no sizes is ignored, and not stored", async () => {
-  const res = await push({ ...ORDER, "size-crew-tee": "M" });
+await check("TWO SIZES OF ONE PRODUCT ARE TWO LINES, each carrying its own size", async () => {
+  const res = await push(sized({ size: "M" }, { size: "L", qty: 2 }));
   eq(res.status, 200, "status");
-  eq((await record()).items, [{ slug: "crew-tee", qty: 2, name: "Crew tee", unitPrice: 650 }], "record items carry no size key");
+  eq(pushes[0].Amount, 2700, "3 x 900");
+  eq((await record()).items, [
+    { slug: "sized-tee", qty: 1, size: "M", name: "Sized tee", unitPrice: 900 },
+    { slug: "sized-tee", qty: 2, size: "L", name: "Sized tee", unitPrice: 900 },
+  ], "two lines");
 });
 
-await check("a size field for a sized product not in the order is ignored", async () => {
-  const res = await push({ ...ORDER, "size-sized-tee": "nonsense" });
-  eq(res.status, 200, "the form posts every sized line's field, in the order or not");
+await check("the same size twice is refused, as a repeated colour line is", async () => {
+  const res = await push(sized({ size: "M" }, { size: "M" }));
+  eq(res.status, 400, "status");
+  eq(pushes.length, 0, "nothing was pushed");
+});
+
+await check("STOCK IS SUMMED ACROSS SIZES: 3 of M and 2 of L against stock 4 are refused, though each alone would pass", async () => {
+  const res = await push(sized({ size: "M", qty: 3 }, { size: "L", qty: 2 }));
+  eq(res.status, 409, "status");
+  has((await res.json()).message, "only 4 of the Sized tee left", "the figure");
+  eq(pushes.length, 0, "nothing was pushed");
+  eq(kv.store.size, 0, "no order record was written");
+  eq((await push(sized({ size: "M", qty: 2 }, { size: "L", qty: 2 }))).status, 200, "4 across the two sizes is accepted");
+});
+
+await check("A COLOUR SENT FOR A PRODUCT WITH NO COLOURS IS REFUSED", async () => {
+  for (const colour of ["Black", " ", 0, false]) {
+    eq((await push(sized({ size: "M", colour }))).status, 400, `colour ${JSON.stringify(colour)}`);
+  }
+  eq(pushes.length, 0, "nothing was pushed");
 });
 
 await check("a sized line and an unsized line in one order: only the sized one carries a size", async () => {
-  const res = await push({ ...ORDER, items: [{ slug: "crew-tee", qty: 1 }, { slug: "sized-tee", qty: 1 }], "size-sized-tee": "M" });
+  const res = await push({ ...ORDER, items: [{ slug: "crew-tee", qty: 1 }, { slug: "sized-tee", qty: 1, colour: "", size: "M" }] });
   eq(res.status, 200, "status");
   eq((await record()).items, [{ slug: "crew-tee", qty: 1, name: "Crew tee", unitPrice: 650 }, { slug: "sized-tee", qty: 1, size: "M", name: "Sized tee", unitPrice: 900 }], "record items");
 });
@@ -2715,9 +2741,10 @@ await check("V3. a colour switched off, unknown or missing is refused; so is a s
   eq(pushes.length, 0, "nothing pushed");
 });
 
-await check("V4. a colour named on a product with no colours is refused; an uncoloured sized product is sized by its form field as before", async () => {
+await check("V4. a colour named on a product with no colours is refused; an empty colour is refused on a coloured one", async () => {
   eq((await push(CT([{ slug: "crew-tee", qty: 1, colour: "Black" }]))).status, 400, "colour on crew-tee");
-  eq((await push(CT([{ slug: "sized-tee", qty: 1 }], { "size-sized-tee": "M" }))).status, 200, "the old rule is unchanged");
+  eq((await push(CT([{ slug: "colour-tee", qty: 1, colour: "", size: "M" }]))).status, 400, "empty colour on colour-tee");
+  eq(pushes.length, 0, "nothing was pushed");
 });
 
 await check("V5. A PRICE, NAME OR UNIT PRICE ON A LINE IS NEVER READ: the record carries the catalogue's", async () => {
@@ -2798,14 +2825,17 @@ await check("V10. a colour switched off AFTER an order was placed: the placed or
 await check("V12. an order stored BEFORE a product gained colours, as {slug, qty, size}, still has a row to appear on", async () => {
   const mod = await loadProducts({ colours: [{ label: "Black" }], sizes: [{ label: "M", chestCm: null, lengthCm: null }, { label: "L", chestCm: null, lengthCm: null }] });
   const p = mod.products[0];
-  /* The cart keys a line with no colour by its slug alone (keyOf in cart.ts), whatever size it carries. */
-  const stored = { slug: "guard-tee", qty: 1, size: "M" };
-  const key = stored.colour ? [stored.slug, stored.colour, stored.size].join("|") : stored.slug;
-  eq(mod.historicVariantsOf(p).some((v) => v.key === key), true, "a row exists for the old line");
-  eq(mod.variantsOf(p).some((v) => v.key === key), false, "and it is not offered to a new buyer");
-  /* A product with no colours is unchanged: one plain row, not two. */
+  /* keyOf in cart.ts makes "guard-tee||M" of this line. A product with colours has
+     no such row, and the cart then draws the line on the plain-slug row. */
+  eq(mod.historicVariantsOf(p).some((v) => v.key === "guard-tee"), true, "a row exists for the old line");
+  eq(mod.variantsOf(p).some((v) => v.key === "guard-tee"), false, "and it is not offered to a new buyer");
+  /* No colours and no sizes: one plain row, not two. */
   const plain = await loadProducts({});
-  eq(plain.historicVariantsOf(plain.products[0]).map((v) => v.key), ["guard-tee"], "no colours: the plain row once");
+  eq(plain.historicVariantsOf(plain.products[0]).map((v) => v.key), ["guard-tee"], "no options: the plain row once");
+  /* No colours, made in sizes: one row per size, and the plain row only for a past order. */
+  const bySize = await loadProducts({ sizes: [{ label: "M", chestCm: null, lengthCm: null }, { label: "L", chestCm: null, lengthCm: null }] });
+  eq(bySize.variantsOf(bySize.products[0]).map((v) => v.key), ["guard-tee||M", "guard-tee||L"], "live rows");
+  eq(bySize.historicVariantsOf(bySize.products[0]).map((v) => v.key), ["guard-tee", "guard-tee||M", "guard-tee||L"], "order-screen rows");
 });
 
 await check("V11. a required option with nothing available disables ordering, with a reason: every colour off, or every size off", async () => {
@@ -3151,6 +3181,81 @@ await check("K17. the promo preview prices a pickup with no delivery fee, whatev
   eq((await (await checkPromo(body("pickup-deposit"))).json()).total, 1080, "and the preview is the ORDER's total, not the deposit");
   const nothing = await (await checkPromo({ promo: "ALEX10", lines: basket("tee-1200", 1), way: "pickup-full" })).json();
   eq(nothing.total, 1080, "a pickup preview needs no county");
+});
+
+/* ================= the cart, run as shipped, against a stand-in page =================
+   cart.ts has no imports, so Node strips its types and it runs with the few
+   things it touches handed in. The row keys are the ones products.ts renders. */
+
+const cartSource = stripTypeScriptTypes(readFileSync(join(ROOT, "src", "scripts", "cart.ts"), "utf8"));
+const SIZES = [{ label: "M", chestCm: null, lengthCm: null }, { label: "L", chestCm: null, lengthCm: null }];
+const OLD_KEY = "momentaura.order.v1";
+
+function runCart(stored, keys) {
+  const heard = new Map();
+  const node = (name, extra = {}) => ({
+    hidden: false, textContent: "", value: "", dataset: {}, ...extra,
+    querySelector: () => null,
+    getAttribute: () => null,
+    setAttribute() {},
+    removeAttribute() {},
+    focus() {},
+    addEventListener: (type, handler) => heard.set(`${name}:${type}`, handler),
+  });
+  const rows = keys.map((key) => node(key, { hidden: true, dataset: { key, price: "1000", stock: "20", name: "Guard tee" } }));
+  const found = {
+    "[data-order-empty]": node("empty"),
+    "[data-order-live]": node("live", { hidden: true }),
+    "[data-add]": node("add", { dataset: { slug: "guard-tee", stock: "20" } }),
+    "[data-field=size]": node("size"),
+    "[data-checkout-form]": node("form"),
+    "[data-checkout-submit]": node("submit", { dataset: { busy: "Sending", pay: "Pay" } }),
+  };
+  const disk = new Map(stored === null ? [] : [[OLD_KEY, stored]]);
+  const sent = [];
+  new Function("document", "localStorage", "self", "fetch", "FormData", cartSource)(
+    { querySelector: (s) => found[s] ?? null, querySelectorAll: (s) => (s === "[data-line]" ? rows : []) },
+    { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v) },
+    { requestIdleCallback: (run) => run() },
+    async (url, init) => {
+      sent.push(JSON.parse(init.body));
+      return { status: 400, json: async () => ({ message: "stop here" }) };
+    },
+    class { *[Symbol.iterator]() {} }
+  );
+  return { rows, found, heard, sent, stored: () => JSON.parse(disk.get(OLD_KEY) ?? "{}") };
+}
+
+const liveKeys = async () => {
+  const mod = await loadProducts({ sizes: SIZES });
+  return mod.variantsOf(mod.products[0]).map((v) => v.key);
+};
+
+await check("AN OLD-FORMAT KEY IS DROPPED ON /order WITHOUT THROWING, and the rest of the order still shows", async () => {
+  const page = runCart('{"guard-tee":2,"guard-tee||M":1}', await liveKeys());
+  eq(page.stored(), { "guard-tee||M": 1 }, "the slug-only line is gone from storage");
+  eq(page.rows.map((r) => r.hidden), [false, true], "the sized line shows");
+  eq([page.found["[data-order-empty]"].hidden, page.found["[data-order-live]"].hidden], [true, false], "the order is live");
+});
+
+await check("an order holding only an old-format key ends as the empty state", async () => {
+  const page = runCart('{"guard-tee":2}', await liveKeys());
+  eq(page.stored(), {}, "dropped");
+  eq([page.found["[data-order-empty]"].hidden, page.found["[data-order-live]"].hidden], [false, true], "empty state");
+});
+
+await check("A NO-COLOUR SIZE PICKED ON THE PRODUCT PAGE REACHES THE ORDER RECORD", async () => {
+  const keys = await liveKeys();
+  const page = runCart(null, keys);
+  page.found["[data-field=size]"].value = "L";
+  page.heard.get("add:click")({ preventDefault() {} });
+  eq(page.stored(), { "guard-tee||L": 1 }, "the size is on the stored line");
+  await page.heard.get("form:submit")({ preventDefault() {} });
+  eq(page.sent[0].items, [{ slug: "guard-tee", qty: 1, colour: "", size: "L" }], "what checkout posts");
+  /* The same item, under the fixture the server prices from. */
+  const res = await push({ ...ORDER, items: page.sent[0].items.map((item) => ({ ...item, slug: "sized-tee" })) });
+  eq(res.status, 200, "the server takes it");
+  eq((await record()).items, [{ slug: "sized-tee", qty: 1, size: "L", name: "Sized tee", unitPrice: 900 }], "the record carries the size");
 });
 
 /* ---------- report ---------- */

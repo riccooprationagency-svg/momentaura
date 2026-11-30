@@ -408,13 +408,12 @@ export const colourOptions = (product: Product): Colour[] =>
   (product.colours ?? []).filter((c) => c.available !== false);
 export const sizeOptions = (product: Product): Size[] => product.sizes.filter((s) => s.available !== false);
 
-/** A product with colours is ordered from its own page; one without keeps the
- *  checkout's size field. The cart's line key follows from this. */
+/** Whether the product page offers a colour. Its sizes are chosen there either way. */
 export const hasColours = (product: Product): boolean => (product.colours?.length ?? 0) > 0;
 
 /** One orderable combination: its key in the cart, and what the line shows.
- *  The key is the slug alone for a product with no colours, so an order stored
- *  before colours existed still reads. */
+ *  The key is the slug alone for a product with no colours and no sizes, and
+ *  slug|colour|size otherwise, the colour empty where there is none. */
 export interface Variant {
   key: string;
   colour: string | null;
@@ -422,16 +421,23 @@ export interface Variant {
   label: string;
 }
 export const variantKey = (slug: string, colour: string | null, size: string | null): string =>
-  colour === null ? slug : [slug, colour, size ?? ""].join("|");
+  colour === null && size === null ? slug : [slug, colour ?? "", size ?? ""].join("|");
 
 const variantsFrom = (product: Product, colours: Colour[], sizes: Size[]): Variant[] => {
-  if (!hasColours(product)) return [{ key: product.slug, colour: null, size: null, label: "" }];
-  return colours.flatMap((c) =>
-    (sizes.length ? sizes.map((s) => s.label) : [null]).map((size) => ({
-      key: variantKey(product.slug, c.label, size),
-      colour: c.label,
+  const shades: (string | null)[] = hasColours(product) ? colours.map((c) => c.label) : [null];
+  /* A product made in no sizes has one unsized row per colour. One made in sizes
+     with none switched on has no row without a colour: there is nothing to order. */
+  const labels: (string | null)[] = sizes.length
+    ? sizes.map((s) => s.label)
+    : hasColours(product) || product.sizes.length === 0
+      ? [null]
+      : [];
+  return shades.flatMap((colour) =>
+    labels.map((size) => ({
+      key: variantKey(product.slug, colour, size),
+      colour,
       size,
-      label: [c.label, size === null ? null : sizeName(size)].filter(Boolean).join(", "),
+      label: [colour, size === null ? null : sizeName(size)].filter(Boolean).join(", "),
     }))
   );
 };
@@ -449,11 +455,10 @@ export const variantsOf = (product: Product): Variant[] =>
  * an order for it can still be looked up, because a deleted option has no row.
  */
 export const historicVariantsOf = (product: Product): Variant[] => [
-  /* THE PLAIN-SLUG ROW as well, for a product that has colours. An order placed
-     before the product gained colours is stored as {slug, qty, size?}, with no
-     colour, and the cart keys such a line by its slug alone. Without this row it
-     would have nothing to appear on. */
-  ...(hasColours(product) ? [{ key: product.slug, colour: null, size: null, label: "" }] : []),
+  /* THE PLAIN-SLUG ROW as well, for a product that has colours or sizes. An order
+     stored with neither, or with a size the product has no row for, still needs a
+     line to appear on: the cart falls back to the slug. */
+  ...(hasColours(product) || product.sizes.length > 0 ? [{ key: product.slug, colour: null, size: null, label: "" }] : []),
   ...variantsFrom(product, product.colours ?? [], product.sizes),
 ];
 

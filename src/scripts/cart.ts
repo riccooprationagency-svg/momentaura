@@ -29,9 +29,9 @@ const KEY = "momentaura.order.v1";
 const MAX_QTY = 99;
 
 /* A line is keyed by what makes it a different thing to pack. A product with no
- * colours is keyed by its slug alone, exactly as the order always was, so one
- * stored before colours existed still reads. A product with colours is keyed
- * slug|colour|size, and two colours or two sizes of one product are two lines.
+ * colours and no sizes is keyed by its slug alone; any other is keyed
+ * slug|colour|size, the colour empty where there is none, and two colours or two
+ * sizes of one product are two lines.
  *
  * THE KEY IS A LOOKUP, NOT A CLAIM. It is matched against the rows the page
  * rendered at build time and a key with no row is dropped, so a hand-edited value
@@ -39,8 +39,8 @@ const MAX_QTY = 99;
  * against the catalogue and re-prices regardless. */
 type Order = Record<string, number>;
 type Item = { slug: string; qty: number; colour?: string; size?: string };
-/* join() reads an undefined size as empty, which is what a colour without sizes keys as. */
-const keyOf = (slug: string, colour?: string, size?: string): string => (colour ? [slug, colour, size].join("|") : slug);
+/* join() reads an undefined colour or size as empty. */
+const keyOf = (slug: string, colour?: string, size?: string): string => (colour || size ? [slug, colour, size].join("|") : slug);
 
 /* How high this product can honestly go: the lower of the hard ceiling and what
  * is actually in stock, read from the figure the page rendered out of
@@ -905,8 +905,8 @@ function pollPaymentStatus(checkoutRequestId: string, reference: string, started
  * at the moment they are deciding whether to trust us. Public holidays are not
  * modelled: that needs a real calendar, and a date quietly wrong twice a year is
  * worse than one honest about counting working days only. */
-function workingDaysFrom(start: Date, days: number): Date {
-  const date = new Date(+start);
+function workingDaysFrom(days: number): Date {
+  const date = new Date();
   while (days > 0) {
     date.setDate(date.getDate() + 1);
     /* getDay() % 6 is 0 for Sunday (0) and Saturday (6), and for no other day. */
@@ -964,7 +964,7 @@ function paintReceived(): void {
     if (everyLineHasLead && longest > 0 && dateLine) {
       text(
         "[data-received-date-value]",
-        workingDaysFrom(new Date(), longest).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }),
+        workingDaysFrom(longest).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }),
         dateLine
       );
       dateLine.hidden = false;

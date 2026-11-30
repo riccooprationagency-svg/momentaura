@@ -314,17 +314,17 @@ export function readOrder(payload) {
        left to sell depends on sales recorded in KV: see checkStock() below, which
        the push calls straight after this and which says the same things. */
 
-    /* COLOUR AND SIZE. A product with colours is ordered from its own page: the
-       colour and the size ride on the item, matched exactly against the labels in
-       products.json and against what is switched on. One that is not offered is
-       refused, because an order for a colour nobody has cannot be packed. The same
-       product may appear on several lines, one per colour and size; a repeat of
-       the SAME combination is refused for the reason a repeated slug always was,
-       so a quantity cap cannot be stepped around by repeating a line.
-
-       A product without colours keeps the old rule: one line per product, its
-       size chosen on the checkout form and posted as size-<slug>. It has no colour
-       to carry, so an item that names one is not an order this shop wrote. */
+    /* COLOUR AND SIZE. Both ride on the item, chosen on the product page, matched
+       exactly against the labels in products.json and against what is switched
+       on. One that is not offered is refused, because an order for something
+       nobody has cannot be packed. A product with colours must name one; a
+       product without them has none to carry, so only an empty colour (what the
+       cart sends for it) or none is accepted. A product made in sizes must name
+       one of its own. The same product may appear on several lines, one per
+       colour and size; a repeat of the SAME combination is refused for the reason
+       a repeated slug always was, so a quantity cap cannot be stepped around by
+       repeating a line. A size posted as its own field, size-<slug>, is not
+       read. */
     const colours = Array.isArray(product.colours) ? product.colours : [];
     const sizes = Array.isArray(product.sizes) ? product.sizes : [];
     let colour = null;
@@ -333,21 +333,16 @@ export function readOrder(payload) {
     if (colours.length > 0) {
       colour = typeof item.colour === "string" ? (colours.find((c) => c.label === item.colour && live(c))?.label ?? null) : null;
       if (colour === null) return no(400, `Choose a colour for the ${product.name}.`, "items");
-      if (sizes.length > 0) {
-        size = typeof item.size === "string" ? (sizes.find((s) => s.label === item.size && live(s))?.label ?? null) : null;
-        if (size === null) return no(400, `Choose a size for the ${product.name}.`, "items");
-      }
-    } else {
-      if (item.colour !== undefined && item.colour !== null) return no(400, MESSAGES.bad_request, "items");
-      if (sizes.length > 0) {
-        const field = `size-${slug}`;
-        const chosen = Object.hasOwn(payload, field) ? payload[field] : undefined;
-        size = sizes.find((s) => s.label === chosen && live(s))?.label ?? null;
-        if (size === null) return no(400, `Choose a size for the ${product.name}.`, field);
-      }
+    } else if (item.colour !== undefined && item.colour !== null && item.colour !== "") {
+      return no(400, MESSAGES.bad_request, "items");
     }
 
-    const lineKey = [slug, colour ?? "", colours.length > 0 ? (size ?? "") : ""].join("|");
+    if (sizes.length > 0) {
+      size = typeof item.size === "string" ? (sizes.find((s) => s.label === item.size && live(s))?.label ?? null) : null;
+      if (size === null) return no(400, `Choose a size for the ${product.name}.`, "items");
+    }
+
+    const lineKey = [slug, colour ?? "", size ?? ""].join("|");
     if (seen.has(lineKey)) return no(400, MESSAGES.bad_request, "items");
     seen.add(lineKey);
 

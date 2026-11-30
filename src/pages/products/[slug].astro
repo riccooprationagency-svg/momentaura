@@ -21,8 +21,8 @@
 //                    an empty heading over nothing would read as a policy
 //   Box-opening      no image sequence, and it is the one elaborate moment on
 //                    the site — it arrives with real frames or not at all
-//   Size buttons     the size is chosen at checkout, on the order line it
-//                    sizes. The cart stores slug and quantity only
+//   Size buttons     the size is a native <select> on this page, and it rides on
+//                    the order line with the colour, where there is one
 //
 // Quantity: the steppers live on /order. Adding twice from this page adds two,
 // which is the same answer with one fewer control on the page where the buyer
@@ -205,24 +205,25 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
         <hr class="detail__hair" />
 
         <!--
-          SIZES, from products.json and nowhere else. The size is chosen at
-          checkout on the line it sizes, from a native <select> that posts with
-          the form: the cart script is held to a byte budget, and a picker here
-          would mean carrying a size through storage, the order page and back.
-          Saying so here is what keeps the buyer from looking for it.
+          SIZES, from products.json and nowhere else. A native <select> on every
+          product that can be ordered and is made in sizes, beside the colour
+          radios where there are colours. The choice rides on the order line. A
+          product that cannot be ordered lists its sizes and offers no control.
         -->
         {
-          coloured && !soldOut && !noChoice ? (
+          !soldOut && !noChoice && (coloured || sizesOn.length > 0) ? (
             <div class="detail__options">
-              <fieldset class="detail__colours">
-                <legend class="detail__optlabel">Colour</legend>
-                {colours.map((c, i) => (
-                  <label class="swatch">
-                    <input type="radio" name="colour" value={c.label} checked={i === 0} />
-                    <span>{c.label}</span>
-                  </label>
-                ))}
-              </fieldset>
+              {coloured && (
+                <fieldset class="detail__colours">
+                  <legend class="detail__optlabel">Colour</legend>
+                  {colours.map((c, i) => (
+                    <label class="swatch">
+                      <input type="radio" name="colour" value={c.label} checked={i === 0} />
+                      <span>{c.label}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               {shownColour && <p class="detail__shown">{shownVerb} in {shownColour}.</p>}
               {
                 sizesOn.length > 0 && (
@@ -235,11 +236,8 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
             </div>
           ) : (
             !coloured &&
-            !noChoice &&
             sizesOn.length > 0 && (
-              <p class="detail__sizes">
-                Sizes: {sizesOn.map((s) => s.label).join(", ")}. You choose one at checkout.
-              </p>
+              <p class="detail__sizes">Sizes: {sizesOn.map((s) => s.label).join(", ")}.</p>
             )
           )
         }
@@ -658,6 +656,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
   .detail__options {
     display: grid;
     gap: var(--s-16);
+    width: 100%;
     max-width: var(--measure);
   }
 

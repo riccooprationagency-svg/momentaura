@@ -33,11 +33,11 @@ import Button from "../components/Button.astro";
 import Field from "../components/Field.astro";
 import OrderHelp from "../components/OrderHelp.astro";
 import CountyOptions from "../components/CountyOptions.astro";
-import { products, price, variantsOf, hasColours, sizeOptions } from "../lib/products";
-/* One hidden row per orderable combination: a product with no colours is one row,
-   keyed by its slug as it always was; a product with colours is one row per colour
-   and size that is switched on, keyed slug|colour|size. The cart reveals the ones in
-   the order, so a name, a price and an option never cross out of storage. */
+import { products, price, variantsOf } from "../lib/products";
+/* One hidden row per orderable combination: one per colour and size that is
+   switched on, keyed slug|colour|size, or by the slug alone for a product with
+   neither. The cart reveals the ones in the order, so a name, a price and an
+   option never cross out of storage. */
 const rows = products.flatMap((product) => variantsOf(product).map((variant) => ({ product, variant })));
 
 import { GATEWAY_NAME } from "../../functions/api/_daraja.js";
@@ -287,23 +287,6 @@ const groups = timingGroups();
                     <span data-qty>0</span> &times; {price(product.price)}
                   </span>
                   <span class="summary__amount" data-line-total />
-                  {/* THE SIZE, on the line it sizes, for a product made in
-                      sizes and no other. A native <select> that belongs to the
-                      form by its id, so it posts as size-<slug> with the rest
-                      of the fields and the cart script carries nothing for it:
-                      the line is revealed by the same painter that reveals the
-                      row, and its value never touches storage. The server
-                      matches it against the product's own labels.
-                      One size per product per order, because the order has one
-                      line per product — see the PR for phase 4. */}
-                  {product.sizes.length > 0 && !hasColours(product) && (
-                    <div class="summary__size">
-                      <Field name={`size-${product.slug}`} label={`${product.name} size`} select required form="checkout-form">
-                        <option value="" disabled selected>Choose a size</option>
-                        {sizeOptions(product).map((size) => <option value={size.label}>{size.label}</option>)}
-                      </Field>
-                    </div>
-                  )}
                 </li>
               ))
             }
@@ -599,10 +582,6 @@ const groups = timingGroups();
     grid-template-columns: 1fr auto;
     gap: var(--s-8) var(--s-20);
     align-items: baseline;
-  }
-
-  .summary__size {
-    grid-column: 1 / -1;
   }
 
   .summary__name {
