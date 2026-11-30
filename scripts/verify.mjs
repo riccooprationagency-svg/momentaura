@@ -2905,11 +2905,9 @@ if (existsSync(join(DIST, "sitemap.xml"))) {
  * "aura" and is not a use of it.
  *
  * The exemption is a PHRASE the owner chose, never the word inside it, so a new
- * name carrying "signature" or "aura" still fails. CLAUDE.md also names "The
- * Signature"; it is left out here because the one product that used it was
- * renamed on the owner's instruction for carrying a banned word, and exempting it
- * would let that name come back unnoticed. Retired names are read too: /track and
- * /order-received still print them. */
+ * name carrying "signature" or "aura" still fails. The list below is the one in
+ * CLAUDE.md's exemption line, and the two change together. Retired names are read
+ * too: /track and /order-received still print them. */
 
 const BANNED_WORDS = [
   "elevate", "unlock", "seamless", "supercharge", "effortless", "transform", "curated", "timeless",
