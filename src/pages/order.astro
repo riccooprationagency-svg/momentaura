@@ -34,7 +34,7 @@ import Button from "../components/Button.astro";
 import OrderHelp from "../components/OrderHelp.astro";
 import DeliveryFrom from "../components/DeliveryFrom.astro";
 import { products, price, variantsOf, hasColours, sizeOptions } from "../lib/products";
-/* One hidden row per orderable combination: a product with no colours is one row,
+/* One hidden row per orderable combination (slug||size where there is no colour): a product with neither colours nor sizes is one row,
    keyed by its slug as it always was; a product with colours is one row per colour
    and size that is switched on, keyed slug|colour|size. The cart reveals the ones in
    the order, so a name, a price and an option never cross out of storage. */
