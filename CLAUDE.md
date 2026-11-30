@@ -515,11 +515,12 @@ campaign live is made and the owner tries its preview on a phone first.
   fonts and the cart, which was complete only while no page had an image. It would have
   kept passing the day the shoot landed — five reveals at 70KB each is 350KB of a 500KB
   homepage arriving without a number on the report moving. It charges each page for one
-  file per `<img>`, the largest WebP candidate: a `<picture>` offers six renditions and
-  the browser fetches one, so counting all six would be a figure nobody pays, and WebP at
-  the top width is both the fallback format and what a 3x phone at 400px actually asks
-  for. Counting the 400w file would flatter the number on the exact device the budget
-  exists to protect
+  file per `<img>`, the largest WebP candidate, and charges two pictures once only
+  when every candidate URL and every `sizes` value match: a `<picture>` offers six
+  renditions and the browser fetches one, so counting all six would be a figure nobody
+  pays, and WebP at the top width is both the fallback format and what a 3x phone at
+  400px actually asks for. Counting the 400w file would flatter the number on the exact
+  device the budget exists to protect
 - **V2b exempts a media-condition list wherever it is written, not just a media prelude.**
   `var()` does not resolve in one, which is a language limit rather than a discipline
   failure, and `sizes` on an `<img>` is the second place the language has one. Without it

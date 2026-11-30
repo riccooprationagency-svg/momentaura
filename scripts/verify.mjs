@@ -1306,6 +1306,101 @@ function ldViolations(value, shape = LD_SHAPE, path = "") {
   console.log(`  V4  ld+json self-test ${ok}/${cases.length} fixtures behave (1 passes, 2 fail by name)`);
 }
 
+/* ---------- what each page's photographs cost it ----------
+ *
+ * Until step 12 this budget counted markup, fonts and the cart, and no image
+ * bytes at all — because there were no images. It would have kept passing the
+ * day photography landed: five reveals at 70KB each is 350KB of a 500KB
+ * homepage budget arriving without a single number on this report moving. A
+ * budget blind to the largest thing it is meant to weigh is a comment.
+ *
+ * ONE FILE PER <img>, NOT ALL SIX. A <picture> offers six renditions and the
+ * browser fetches exactly one, so charging the page for all six would be a
+ * number no visitor ever pays, and a budget nobody can hit is ignored as fast
+ * as one nobody counts. Two elements that would choose identically are one
+ * download, and are charged once; the argument is beside the page budgets below.
+ *
+ * WHICH ONE: the largest WebP candidate. That is the worst realistic case and
+ * the target case at the same time, which is the only reason it is worth
+ * using. Worst, because AVIF is the smaller of the two formats and WebP is
+ * what a browser falls back to. Target, because CLAUDE.md aims this budget at
+ * a phone on a metered Kenyan bundle, and a phone at 400px CSS width on a 3x
+ * screen asks for 1200px — the largest candidate is what it gets, not the
+ * smallest. Counting the 400w file would flatter the number on the exact
+ * device it exists to protect.
+ */
+function imageCost(source, sizeOf) {
+  /* Candidates offered by one element: every srcset entry plus the img src. */
+  const heaviest = (block) => {
+    const urls = [];
+    for (const [, set] of block.matchAll(/\ssrcset=["']([^"']+)["']/gi)) {
+      for (const part of set.split(",")) {
+        const url = part.trim().split(/\s+/)[0];
+        if (url) urls.push(url);
+      }
+    }
+    for (const [, src] of block.matchAll(/<img\b[^>]*\ssrc=["']([^"']+)["']/gi)) urls.push(src);
+    /* WebP is the fallback format, so it is the heavier of the two on offer
+       and the one a browser without AVIF is served. If an element offers no
+       WebP at all, weigh whatever it does offer. */
+    const webp = urls.filter((u) => u.endsWith(".webp"));
+    return Math.max(0, ...(webp.length ? webp : urls).map(sizeOf));
+  };
+
+  /* Everything a browser reads to choose a file: each <source> and <img> with
+     its srcset, sizes, src, type and media. Class, alt and loading are left
+     out, because they do not change which file is fetched. */
+  const selection = (block) =>
+    JSON.stringify(
+      [...block.matchAll(/<(source|img)\b[^>]*>/gi)].map(([tag, name]) => [
+        name.toLowerCase(),
+        ...["srcset", "sizes", "src", "type", "media"].map(
+          (attr) => new RegExp(`\\s${attr}=["']([^"']*)["']`, "i").exec(tag)?.[1] ?? null
+        ),
+      ])
+    );
+
+  const charged = new Set();
+  let total = 0;
+  const charge = (block) => {
+    const key = selection(block);
+    if (charged.has(key)) return;
+    charged.add(key);
+    total += heaviest(block);
+  };
+  /* <picture> first, as one element with one fetch, then whatever bare <img>
+     is left once those blocks are removed — so an image inside a picture is
+     never counted twice. */
+  const pictures = [...source.matchAll(/<picture\b[\s\S]*?<\/picture>/gi)];
+  for (const [block] of pictures) charge(block);
+  const rest = source.replace(/<picture\b[\s\S]*?<\/picture>/gi, "");
+  for (const [tag] of rest.matchAll(/<img\b[^>]*>/gi)) charge(tag);
+  return total;
+}
+
+/* Self-test. The first two cases fail if an identical pair is charged twice,
+   as pictures or as bare images. The other two fail if the grouping is ever
+   widened past identical selection. */
+{
+  const bytesOf = { "/a-400.webp": 10, "/a-800.webp": 30, "/b-800.webp": 30 };
+  const picture = (sizes, small = "/a-400.webp", large = "/a-800.webp") =>
+    `<picture><source type="image/webp" srcset="${small} 400w, ${large} 800w" sizes="${sizes}">` +
+    `<img src="${large}" sizes="${sizes}" alt=""></picture>`;
+  const cases = [
+    ["two identical pictures", picture("50vw") + picture("50vw"), 30],
+    ["two identical bare images", '<img src="/a-800.webp" alt="">'.repeat(2), 30],
+    ["one file under two sizes values", picture("50vw") + picture("100vw"), 60],
+    ["one sizes value over different candidates", picture("50vw") + picture("50vw", "/a-400.webp", "/b-800.webp"), 60],
+  ];
+  let ok = 0;
+  for (const [label, markup, want] of cases) {
+    const got = imageCost(markup, (url) => bytesOf[url] ?? 0);
+    if (got === want) ok++;
+    else fail("V4", `image cost self-test: ${label} should be charged ${want}, got ${got}`);
+  }
+  console.log(`  V4  image cost self-test ${ok}/${cases.length} fixtures behave (2 counted once, 2 counted twice)`);
+}
+
 if (existsSync(DIST)) {
   const files = walkAll(DIST);
   const bytes = (p) => statSync(p).size;
@@ -1410,68 +1505,32 @@ if (existsSync(DIST)) {
     .filter((f) => f.endsWith(".css") || f.endsWith(".woff2") || f.endsWith(".js"))
     .reduce((n, f) => n + bytes(f), 0);
 
-  /* ---------- what each page's photographs cost it ----------
-   *
-   * Until step 12 this budget counted markup, fonts and the cart, and no image
-   * bytes at all — because there were no images. It would have kept passing the
-   * day photography landed: five reveals at 70KB each is 350KB of a 500KB
-   * homepage budget arriving without a single number on this report moving. A
-   * budget blind to the largest thing it is meant to weigh is a comment.
-   *
-   * ONE FILE PER <img>, NOT ALL SIX. A <picture> offers six renditions and the
-   * browser fetches exactly one, so charging the page for all six would be a
-   * number no visitor ever pays, and a budget nobody can hit is ignored as fast
-   * as one nobody counts.
-   *
-   * WHICH ONE: the largest WebP candidate. That is the worst realistic case and
-   * the target case at the same time, which is the only reason it is worth
-   * using. Worst, because AVIF is the smaller of the two formats and WebP is
-   * what a browser falls back to. Target, because CLAUDE.md aims this budget at
-   * a phone on a metered Kenyan bundle, and a phone at 400px CSS width on a 3x
-   * screen asks for 1200px — the largest candidate is what it gets, not the
-   * smallest. Counting the 400w file would flatter the number on the exact
-   * device it exists to protect.
-   */
-  const imageCost = (page) => {
-    const source = readFileSync(page, "utf8");
-    const sizeOf = (url) => {
-      const f = join(DIST, url.replace(/^\//, ""));
-      return url.startsWith("/") && existsSync(f) ? bytes(f) : 0;
-    };
-    /* Candidates offered by one element: every srcset entry plus the img src. */
-    const heaviest = (block) => {
-      const urls = [];
-      for (const [, set] of block.matchAll(/\ssrcset=["']([^"']+)["']/gi)) {
-        for (const part of set.split(",")) {
-          const url = part.trim().split(/\s+/)[0];
-          if (url) urls.push(url);
-        }
-      }
-      for (const [, src] of block.matchAll(/<img\b[^>]*\ssrc=["']([^"']+)["']/gi)) urls.push(src);
-      /* WebP is the fallback format, so it is the heavier of the two on offer
-         and the one a browser without AVIF is served. If an element offers no
-         WebP at all, weigh whatever it does offer. */
-      const webp = urls.filter((u) => u.endsWith(".webp"));
-      return Math.max(0, ...(webp.length ? webp : urls).map(sizeOf));
-    };
-
-    let total = 0;
-    /* <picture> first, as one element with one fetch, then whatever bare <img>
-       is left once those blocks are removed — so an image inside a picture is
-       never counted twice. */
-    const pictures = [...source.matchAll(/<picture\b[\s\S]*?<\/picture>/gi)];
-    for (const [block] of pictures) total += heaviest(block);
-    const rest = source.replace(/<picture\b[\s\S]*?<\/picture>/gi, "");
-    for (const [tag] of rest.matchAll(/<img\b[^>]*>/gi)) total += heaviest(tag);
-    return total;
+  const sizeOf = (url) => {
+    const f = join(DIST, url.replace(/^\//, ""));
+    return url.startsWith("/") && existsSync(f) ? bytes(f) : 0;
   };
 
   console.log(
     `  V4  output            ${files.length} files, ${html.length} page(s), ${js.length} js, ${fonts.length} fonts, ${referencing}/${html.length} referencing`
   );
   for (const page of html) {
-    const images = imageCost(page);
+    const images = imageCost(readFileSync(page, "utf8"), sizeOf);
     const total = bytes(page) + shared + images;
+    /* WHAT IS COUNTED AGAINST THESE TWO FIGURES. Pictures whose every candidate
+     * URL and every sizes value match are charged once per page (imageCost).
+     *
+     * What it buys: the number is nearer what a buyer pays. Identical markup
+     * selects the same file at the same viewport, and a browser downloads one
+     * URL once.
+     *
+     * What it costs: a repeated picture no longer shows in the figure, so a page
+     * can show one twice without this report moving.
+     *
+     * Why it is not a loosening: both figures stand where they were, and nothing
+     * that can cost a second download is merged. The same file under a different
+     * sizes value is still charged twice, because a screen can resolve the two
+     * to different widths. That errs high on a product page whose second copy a
+     * phone never fetches, which is the direction to err in. */
     const budget = rel(page) === "dist/index.html" ? 500_000 : 1_000_000;
     const ok = total <= budget;
     if (!ok) {
