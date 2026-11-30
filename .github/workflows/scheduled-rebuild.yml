@@ -1,0 +1,41 @@
+name: Scheduled rebuild
+
+# A dashboard rollback is undone on a flip day or a forced run: the hook rebuilds main over it.
+on:
+  schedule:
+    - cron: "7 21 * * *"    # 00:07 EAT
+    - cron: "19 21 * * *"   # 00:19 EAT, in case the first is dropped
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Call the deploy hook even if today is not a flip day
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: day
+        run: node scripts/rebuild-day.mjs
+
+      - name: Ask Cloudflare Pages to rebuild
+        if: steps.day.outputs.flip == 'true' || inputs.force
+        env:
+          HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
+        run: |
+          test -n "$HOOK" || { echo "CF_PAGES_DEPLOY_HOOK is not set"; exit 1; }
+          curl -sS --fail --retry 3 --retry-all-errors --max-time 30 -X POST "$HOOK" > /dev/null

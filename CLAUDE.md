@@ -434,7 +434,9 @@ Kenyan mobile traffic on metered bundles.
   those two names carry no hash, so `immutable` there means a re-subset must ship under
   a new filename
 
-Test on a real phone on mobile data before every deploy. Not on wifi.
+Test on a real phone on mobile data before every deploy. Not on wifi. A scheduled rebuild
+of an unchanged `main` is exempt, and the day campaign dates are set, a test build with the
+campaign live is made and the owner tries its preview on a phone first.
 
 ## Security
 
