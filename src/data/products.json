@@ -72,8 +72,6 @@
     "name": "T-shirt, MOMENTAURA chest logo",
     "category": "t-shirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1200,
@@ -142,8 +140,6 @@
     "description": "Black t-shirt, \"Do I look like I care?\" back print",
     "category": "t-shirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1200,
@@ -212,8 +208,6 @@
     "description": "Black t-shirt, \"Trust no one\" back print",
     "category": "t-shirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1200,
@@ -269,8 +263,6 @@
     "name": "T-shirt, \"Kwani mi hudo\" back print",
     "category": "t-shirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1200,
@@ -327,8 +319,6 @@
     "description": "Black t-shirt, lion in sunglasses back print",
     "category": "t-shirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1200,
@@ -397,8 +387,6 @@
     "description": "Black t-shirt, \"Trust God's plan\" back print",
     "category": "t-shirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1200,
@@ -732,8 +720,6 @@
     "description": "Black hoodie, MOMENTAURA chest logo",
     "category": "hoodies",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 3500,
@@ -800,9 +786,7 @@
     "slug": "cropped-hoodie-chest-logo",
     "name": "Beige cropped hoodie, MOMENTAURA chest logo",
     "category": "hoodies",
-    "audience": [
-      "women"
-    ],
+    "audience": [],
     "price": 3000,
     "material": null,
     "fabricWeight": null,
@@ -865,8 +849,6 @@
     "description": "Black hoodie, MOMENTAURA chest logo and M sleeve stripes",
     "category": "hoodies",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 3500,
@@ -927,8 +909,6 @@
     "name": "Sweatshirt, MOMENTAURA chest logo",
     "category": "sweatshirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1500,
@@ -990,8 +970,6 @@
     "name": "Black sweatshirt, MOMENTAURA chest logo and M sleeve stripes",
     "category": "sweatshirts",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 1500,
@@ -1046,7 +1024,6 @@
     "name": "Velocity Set: Hoodie & Jogger Set",
     "category": "tracksuits",
     "audience": [
-      "men",
       "gift"
     ],
     "price": 6200,
@@ -1120,8 +1097,6 @@
     "description": "Black tracksuit, hoodie and joggers, M logo on thigh",
     "category": "tracksuits",
     "audience": [
-      "men",
-      "women",
       "gift"
     ],
     "price": 6200,

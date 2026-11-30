@@ -1,9 +1,9 @@
 ---
-// One audience, its products grouped by category. Men and women are who a
-// product is for, not what it is, so this is not a category page: a product can
-// sit under both, and CATEGORY_COPY is untouched. The data says who each
-// product is for, explicitly (products.json "audience"), and a page for an
-// audience with nothing in it is not built — the same rule categories follow.
+// One audience, its products grouped by category. An audience is who a product
+// is for, not what it is, so this is not a category page, and CATEGORY_COPY is
+// untouched. The data says who each product is for, explicitly (products.json
+// "audience"), and a page for an audience with nothing in it is not built — the
+// same rule categories follow.
 //
 // Under /for/ rather than at the root: a second root-level dynamic route beside
 // [category].astro would leave Astro choosing between them by guesswork.
@@ -27,7 +27,7 @@ interface Props {
 }
 
 const { audience } = Astro.props as Props;
-const NAMES = { men: "Men", women: "Women", gift: "Gifts" } as const;
+const NAMES = { gift: "Gifts" } as const;
 const name = NAMES[audience];
 const intro =
   audience === "gift"

@@ -244,6 +244,21 @@ await redirects("a HEAD on /black-november redirects the same way",
 await passes("a POST to /black-november is never redirected into losing its body",
   `${CANONICAL}/black-november`, "POST");
 
+/* /for/men and /for/women redirect to /for/gift, with and without a slash. */
+for (const path of ["/for/men", "/for/men/", "/for/women", "/for/women/"]) {
+  await redirects(`the canonical host 301s ${path} to /for/gift`,
+    `${CANONICAL}${path}`, `${CANONICAL}/for/gift`);
+  await redirects(`${path} preserves query parameters`,
+    `${CANONICAL}${path}?ref=wa&code=1`, `${CANONICAL}/for/gift?ref=wa&code=1`);
+  await redirects(`the production pages host 301s ${path} to the canonical /for/gift`,
+    `${prod}${path}`, `${CANONICAL}/for/gift`);
+  await redirects(`a HEAD on ${path} redirects the same way`,
+    `${CANONICAL}${path}`, `${CANONICAL}/for/gift`, "HEAD");
+  await passes(`a POST to ${path} is never redirected into losing its body`,
+    `${CANONICAL}${path}`, "POST");
+}
+await passes("/for/gift itself is served, not redirected", `${CANONICAL}/for/gift`);
+
 await passes("THE M-PESA CALLBACK ON THE pages.dev HOST IS NEVER REDIRECTED",
   `${prod}/api/mpesa/callback/token`, "POST");
 await passes("the STK push endpoint is never redirected", `${prod}/api/mpesa/stk`, "POST");

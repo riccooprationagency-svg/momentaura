@@ -39,8 +39,6 @@ const stripLive = campaignLive();
 // Text-only entry points, one per audience that has a page: the same helper the
 // route and the footer read, so a tile cannot point at a page that is not built.
 const AUDIENCE_TILES = {
-  men: { name: "Men", line: "Everything listed for men" },
-  women: { name: "Women", line: "Everything listed for women" },
   gift: { name: "Gifts", line: "Order for someone else" },
 } as const;
 const audienceTiles = audiencesWithPages().map((a) => ({ slug: a, ...AUDIENCE_TILES[a] }));
@@ -342,15 +340,10 @@ const cta = stripLive
     margin-block-end: var(--s-40);
   }
 
+  /* One audience, so its tile takes the full width at every size. */
   .tiles.tiles--audience {
     margin-block-end: var(--s-56);
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  @media (max-width: 640px) {
-    .tiles.tiles--audience {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .tiles {
