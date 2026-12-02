@@ -555,6 +555,7 @@ const CATEGORY_COPY: Record<string, CategoryCopy> = {
    * watches. This entry declares the category; it does not put a watch on sale,
    * and it renders nothing until a product names it. */
   watches: { name: "Watches", line: "Watches." },
+  pajamas: { name: "Pajamas", line: "Pajamas." },
   accessories: { name: "Accessories", line: "Pendants." },
 };
 
