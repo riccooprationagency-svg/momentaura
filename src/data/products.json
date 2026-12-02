@@ -655,6 +655,58 @@
         "chestCm": null,
         "lengthCm": null
       }
+    ],
+    "colours": [
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Black",
+        "available": true,
+        "photos": [
+          {
+            "src": "/img/tee-white-line-art-face-black-1-800.1a031c52.webp",
+            "alt": "Render of a woman in a black t-shirt printed with a white line drawing of a rose and half a woman's face with a closed eye, black joggers and white sneakers, brown studio backdrop.",
+            "width": 800,
+            "height": 1067,
+            "widths": [
+              400,
+              800
+            ]
+          },
+          {
+            "src": "/img/tee-white-line-art-face-black-2-800.f7be239f.webp",
+            "alt": "Render of a woman standing at an angle in a black t-shirt with the white rose and face line drawing, black joggers and white sneakers, brown studio backdrop.",
+            "width": 800,
+            "height": 1067,
+            "widths": [
+              400,
+              800
+            ]
+          },
+          {
+            "src": "/img/tee-white-line-art-face-black-3-800.dce0d327.webp",
+            "alt": "Render of a smiling woman facing the camera in a black t-shirt with the white rose and face line drawing, black joggers and white sneakers, brown studio backdrop.",
+            "width": 800,
+            "height": 1067,
+            "widths": [
+              400,
+              800
+            ]
+          },
+          {
+            "src": "/img/tee-white-line-art-face-black-4-800.49836313.webp",
+            "alt": "Render of a woman turned three-quarters away in a black t-shirt with the white rose and face line drawing, black joggers and white sneakers, brown studio backdrop.",
+            "width": 800,
+            "height": 1067,
+            "widths": [
+              400,
+              800
+            ]
+          }
+        ]
+      }
     ]
   },
   {
@@ -726,6 +778,28 @@
         "label": "XL",
         "chestCm": null,
         "lengthCm": null
+      }
+    ],
+    "colours": [
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Black",
+        "available": true,
+        "photos": [
+          {
+            "src": "/img/tee-white-yellow-hands-black-1-800.9a7e3e1f.webp",
+            "alt": "Render of a woman in a black t-shirt printed with a yellow cartoon hand gripping the shirt at the hip, black joggers and white sneakers, plain grey backdrop.",
+            "width": 800,
+            "height": 1067,
+            "widths": [
+              400,
+              800
+            ]
+          }
+        ]
       }
     ]
   },

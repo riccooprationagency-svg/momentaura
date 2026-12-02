@@ -125,6 +125,10 @@ const SHIPPED = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json
 const TEST_TEE = SHIPPED.find((p) => p.slug === "test-tshirt");
 if (!TEST_TEE) throw new Error("products.json has no test-tshirt entry");
 globalThis.__catalogue.push({ ...TEST_TEE, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" });
+/* The shipped white tees and the two with no colour list, for the W cases at the foot. */
+for (const slug of ["tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-three-cats", "tee-white-woman-with-drink"]) {
+  globalThis.__catalogue.push({ ...SHIPPED.find((p) => p.slug === slug) });
+}
 
 const COUNTED = Date.parse("2026-11-17T19:42:00+03:00");
 globalThis.__catalogue.push(
@@ -3282,6 +3286,78 @@ await check("A NO-COLOUR SIZE PICKED ON THE PRODUCT PAGE REACHES THE ORDER RECOR
   const res = await push({ ...ORDER, items: page.sent[0].items.map((item) => ({ ...item, slug: "sized-tee" })) });
   eq(res.status, 200, "the server takes it");
   eq((await record()).items, [{ slug: "sized-tee", qty: 1, size: "L", name: "Sized tee", unitPrice: 900 }], "the record carries the size");
+});
+
+/* ================= the two white tees that offer White and Black =================
+   tee-white-line-art-face and tee-white-yellow-hands, read from THE SHIPPED CATALOGUE
+   (stock 20 each, as shipped), so a change to their colours or sizes in products.json
+   that the order path does not accept fails here. Nothing in functions/ was edited for
+   this: these cases prove the existing code does the job. */
+
+const WHITE_TEES = ["tee-white-line-art-face", "tee-white-yellow-hands"].map((slug) => {
+  const p = SHIPPED.find((x) => x.slug === slug);
+  if (!p) throw new Error(`products.json has no ${slug}`);
+  return p;
+});
+const NO_COLOUR_TEES = ["tee-white-three-cats", "tee-white-woman-with-drink"].map((slug) => SHIPPED.find((x) => x.slug === slug));
+
+await check("W1. the shipped colours are exactly White then Black, both on, and stock is one figure with no per-colour split", async () => {
+  for (const p of WHITE_TEES) {
+    eq(p.colours, [{ label: "White", available: true }, { label: "Black", available: true, photos: p.colours[1].photos }], `${p.slug} colours`);
+    eq(p.stock, 20, `${p.slug} stock is one figure`);
+    eq(JSON.stringify(p).includes("stockByColour"), false, "no per-colour stock field");
+  }
+});
+
+await check("W2. each white tee is orderable in White and in Black, priced by the catalogue, with the colour on the record", async () => {
+  for (const p of WHITE_TEES) {
+    for (const colour of ["White", "Black"]) {
+      resetAll();
+      const res = await push(CT([{ slug: p.slug, qty: 1, colour, size: "M" }]));
+      eq(res.status, 200, `${p.slug} ${colour}: ${await res.clone().text()}`);
+      eq(pushes[0].Amount, p.price, "the catalogue price");
+      eq((await record()).items, [{ slug: p.slug, qty: 1, colour, size: "M", name: p.name, unitPrice: p.price }], "the line on the record");
+    }
+  }
+});
+
+await check("W3. a colour the tee does not list is refused; no colour is refused with \"Choose a colour\"; a stale slug-only or size-only line is refused", async () => {
+  for (const p of WHITE_TEES) {
+    resetAll();
+    for (const colour of ["Red", "Blue", "Grey", "Pink", ""]) {
+      eq((await push(CT([{ slug: p.slug, qty: 1, colour, size: "M" }]))).status, 400, `${p.slug} colour ${JSON.stringify(colour)}`);
+    }
+    const none = await push(CT([{ slug: p.slug, qty: 1, size: "M" }]));
+    eq(none.status, 400, "no colour");
+    has(await none.text(), `Choose a colour for the ${p.name}.`, "the existing message");
+    eq((await push(CT([{ slug: p.slug, qty: 1 }]))).status, 400, "the slug alone, a stale cart line");
+    eq(pushes.length, 0, "nothing pushed, so nothing priced");
+  }
+});
+
+await check("W4. the two tees with no colour list still refuse a colour and still take a plain sized order", async () => {
+  for (const p of NO_COLOUR_TEES) {
+    resetAll();
+    eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black", size: "M" }]))).status, 400, `${p.slug} refuses Black`);
+    eq((await push(CT([{ slug: p.slug, qty: 1, size: "M" }]))).status, 200, `${p.slug} takes a sized order`);
+  }
+});
+
+await check("W5. /order and /order-received: a stale slug-only cart line is dropped without throwing, and the confirmation still has a row for each colour", async () => {
+  globalThis.__products = SHIPPED;
+  const mod = await import(`${pathToFileURL(join(tsDir, "products.ts")).href}?n=${tsLoads++}`);
+  for (const slug of WHITE_TEES.map((p) => p.slug)) {
+    const product = mod.products.find((p) => p.slug === slug);
+    const live = mod.variantsOf(product).map((v) => v.key);
+    eq(live.includes(slug), false, "the order page has no slug-only row");
+    eq(live.includes(`${slug}|Black|M`) && live.includes(`${slug}|White|M`), true, "rows for both colours");
+    const history = mod.historicVariantsOf(product).map((v) => v.key);
+    eq(history.includes(`${slug}|Black|XL`) && history.includes(`${slug}|White|XL`), true, "the confirmation can draw every colour and size");
+    const page = runCart(JSON.stringify({ [slug]: 2, [`${slug}|Black|M`]: 1 }), live);
+    eq(page.stored(), { [`${slug}|Black|M`]: 1 }, "the stale line is gone and the Black line kept");
+    const only = runCart(JSON.stringify({ [slug]: 2 }), live);
+    eq(only.stored(), {}, "a cart holding only the stale line ends empty");
+  }
 });
 
 /* ---------- report ---------- */

@@ -2355,9 +2355,23 @@ function stripViolations(pages) {
       if (!ids.has(target)) out.push(`${name}  thumbnail label for="${target}" points at no radio`);
     }
 
-    const first = slides[0] && /<img\b[^>]*>/i.exec(slides[0][1]);
-    if (!first) out.push(`${name}  the first main image has no <img>`);
-    else if (attrIn(first[0], "loading") === "lazy") out.push(`${name}  the first main image is lazy — it is the LCP candidate`);
+    /* The LCP candidate is the first main image the buyer can see. A product with a
+       colour gallery of its own renders one gallery per colour and hides all but the
+       first, and a hidden one is deferred on purpose: its images are lazy so the page
+       does not pay for a colour nobody has chosen. So a slide inside a hidden
+       data-colour-gallery is not the candidate. Where every gallery is visible, or there
+       are no colour galleries, this is exactly the first main image as before. A page
+       whose first colour has one photograph has no strip there and nothing to check. */
+    const inHiddenColour = (at) => {
+      const opens = [...html.slice(0, at).matchAll(/<div\b[^>]*\sdata-colour-gallery=[^>]*>/gi)];
+      return opens.length > 0 && /\shidden(?=[\s>=/])/i.test(opens[opens.length - 1][0]);
+    };
+    const seen = slides.filter((s) => !inHiddenColour(s.index));
+    if (seen.length > 0) {
+      const first = /<img\b[^>]*>/i.exec(seen[0][1]);
+      if (!first) out.push(`${name}  the first main image has no <img>`);
+      else if (attrIn(first[0], "loading") === "lazy") out.push(`${name}  the first main image is lazy — it is the LCP candidate`);
+    }
 
     for (const [, attrs = "", body] of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
       if (/(?:^|\s)type=["']application\/ld\+json["']/i.test(attrs)) continue;
@@ -2394,6 +2408,10 @@ function stripViolations(pages) {
     ["a radio with no name", strip({ names: ["photo-x", null, "photo-x"] }), "a radio has no name"],
     ["radios across two names", strip({ names: ["photo-x", "photo-x", "photo-y"] }), "radios split across 2 names"],
     ["the first main image lazy", strip({ s: [true, true, true] }), "the first main image is lazy"],
+    ["a hidden colour gallery's lazy first image is deferred on purpose",
+      `<div data-colour-gallery="White"><div class="gallery"><picture><img src="/img/m.webp" alt="m" width="3" height="4" loading="eager"></picture></div></div><div data-colour-gallery="Black" hidden>${strip({ s: [true, true, true] })}</div>`, null],
+    ["a lazy first image in the VISIBLE colour gallery still fails",
+      `<div data-colour-gallery="White">${strip({ s: [true, true, true] })}</div><div data-colour-gallery="Black" hidden>${strip()}</div>`, "the first main image is lazy"],
     ["a gallery script beside the cart", strip({ scripts: cart + `<script type="module" src="/_astro/gallery.Zz9.js"></script>` }), "not the cart  /_astro/gallery.Zz9.js"],
     ["an inline script", strip({ scripts: cart + `<script>go()</script>` }), "not the cart  (inline)"],
   ];
@@ -2403,7 +2421,7 @@ function stripViolations(pages) {
     if (mustSay === null ? found.length === 0 : found.some((m) => m.includes(mustSay))) ok++;
     else fail("V17", `self-test: ${label} should ${mustSay === null ? "pass" : `fail with "${mustSay}"`}, got: ${found.join("; ") || "no violation"}`);
   }
-  console.log(`  V17 strip self-test   ${ok}/${cases.length} fixtures behave (2 pass, ${cases.length - 2} fail by name)`);
+  console.log(`  V17 strip self-test   ${ok}/${cases.length} fixtures behave (3 pass, ${cases.length - 3} fail by name)`);
 
   if (existsSync(DIST)) {
     const pages = walkAll(join(DIST, "products"))
