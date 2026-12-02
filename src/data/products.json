@@ -127,11 +127,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -195,11 +210,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -251,11 +281,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -306,11 +351,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -374,11 +434,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -430,11 +505,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -666,14 +756,40 @@
     "description": "A test product for checking checkout. It is not a garment for sale and ships nothing.",
     "photos": [],
     "sizes": [
-      { "label": "S", "chestCm": null, "lengthCm": null, "available": true },
-      { "label": "M", "chestCm": null, "lengthCm": null, "available": true },
-      { "label": "XL", "chestCm": null, "lengthCm": null, "available": true },
-      { "label": "XXL", "chestCm": null, "lengthCm": null, "available": true }
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": true
+      },
+      {
+        "label": "M",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": true
+      },
+      {
+        "label": "XL",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": true
+      },
+      {
+        "label": "XXL",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": true
+      }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      }
     ]
   },
   {
@@ -775,11 +891,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -958,11 +1089,26 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
     ]
   },
   {
@@ -1194,11 +1340,170 @@
       }
     ],
     "colours": [
-      { "label": "Black", "available": true },
-      { "label": "White", "available": true },
-      { "label": "Blue", "available": true },
-      { "label": "Red", "available": true },
-      { "label": "Grey", "available": true }
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
+    ]
+  },
+  {
+    "slug": "pajamas-red-buffalo-check",
+    "name": "The Red Lodge: Pajama Set",
+    "description": null,
+    "category": "pajamas",
+    "audience": [
+      "gift"
+    ],
+    "price": 2000,
+    "material": "Cotton",
+    "fabricWeight": null,
+    "fit": null,
+    "printMethod": null,
+    "leadTimeDays": null,
+    "dispatch": "Nairobi",
+    "stock": 20,
+    "stockCountedAt": "2026-11-30T07:00:00+03:00",
+    "photos": [
+      {
+        "src": "/img/pajamas-red-buffalo-check-1-800.f5b81321.webp",
+        "alt": "Woman standing full length in a red and black buffalo-check pajama set: long-sleeved crew-neck top and trousers with small white snowflakes, hands in the pockets, white socks, plain white background.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      }
+    ],
+    "photoKind": "render",
+    "sizes": [
+      {
+        "label": "M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "XL",
+        "chestCm": null,
+        "lengthCm": null
+      }
+    ]
+  },
+  {
+    "slug": "pajamas-fair-isle",
+    "name": "The Nordic Harmony: Pajama Set",
+    "description": null,
+    "category": "pajamas",
+    "audience": [
+      "gift"
+    ],
+    "price": 2000,
+    "material": "Cotton",
+    "fabricWeight": null,
+    "fit": null,
+    "printMethod": null,
+    "leadTimeDays": null,
+    "dispatch": "Nairobi",
+    "stock": 20,
+    "stockCountedAt": "2026-11-30T07:00:00+03:00",
+    "photos": [
+      {
+        "src": "/img/pajamas-fair-isle-1-800.f4803c96.webp",
+        "alt": "Woman standing full length in an off-white Fair Isle pajama set: long-sleeved top and cuffed trousers with red snowflakes, green trees and a row of green reindeer across the chest, hands in the pockets, white socks, plain white background.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      }
+    ],
+    "photoKind": "render",
+    "sizes": [
+      {
+        "label": "M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "XL",
+        "chestCm": null,
+        "lengthCm": null
+      }
+    ]
+  },
+  {
+    "slug": "pajamas-green-santa-cookies",
+    "name": "The Festive Vibes: Pajama Set",
+    "description": null,
+    "category": "pajamas",
+    "audience": [
+      "gift"
+    ],
+    "price": 2000,
+    "material": "Cotton",
+    "fabricWeight": null,
+    "fit": null,
+    "printMethod": null,
+    "leadTimeDays": null,
+    "dispatch": "Nairobi",
+    "stock": 20,
+    "stockCountedAt": "2026-11-30T07:00:00+03:00",
+    "photos": [
+      {
+        "src": "/img/pajamas-green-santa-cookies-1-800.97dcc52d.webp",
+        "alt": "Woman standing full length in a forest-green pajama set printed with red and white Santas, cookies and small red shapes, with a white collar trim, hands in the pockets, white socks, plain white background.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      }
+    ],
+    "photoKind": "render",
+    "sizes": [
+      {
+        "label": "M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "XL",
+        "chestCm": null,
+        "lengthCm": null
+      }
     ]
   }
 ]

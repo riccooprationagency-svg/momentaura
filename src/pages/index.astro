@@ -129,7 +129,7 @@ const cta = stripLive
         )
       }
       <h2 class="section-heading">What is made here</h2>
-      <div class="tiles">
+      <div class:list={["tiles", { "tiles--five": categories.length === 5 }]}>
         {categories.map((c) => (
           <CategoryTile slug={c.slug} name={c.name} line={c.line} product={firstIn(c.slug)!} />
         ))}
@@ -350,6 +350,32 @@ const cta = stripLive
     display: grid;
     gap: var(--s-20);
     grid-template-columns: repeat(auto-fit, minmax(var(--card-min), 1fr));
+  }
+
+  /* Exactly five categories. auto-fit at --card-min cannot seat five across
+     (5 x 220 + 4 x 20 is 1180 against 1176 of content), so from 900px it would
+     leave the fifth alone on a row. Six columns seat them 3 + 2 from 900px, and
+     one each across from 1100px, where a tile is 191px at the narrowest and the
+     12px uppercase label still fits. Under 900px the plain grid applies. The
+     class is set only when the count is five: any other count keeps auto-fit. */
+  @media (min-width: 900px) {
+    .tiles--five {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .tiles--five > :global(.tile):nth-child(-n + 3) {
+      grid-column: span 2;
+    }
+    .tiles--five > :global(.tile):nth-child(n + 4) {
+      grid-column: span 3;
+    }
+  }
+  @media (min-width: 1100px) {
+    .tiles--five {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .tiles--five > :global(.tile):nth-child(n) {
+      grid-column: span 1;
+    }
   }
 
 </style>
