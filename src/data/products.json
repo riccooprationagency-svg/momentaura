@@ -151,6 +151,77 @@
     ]
   },
   {
+    "slug": "tee-trust-gods-plan",
+    "name": "The Covenant: Graphic Tee",
+    "description": "Black t-shirt, \"Trust God's plan\" back print",
+    "category": "t-shirts",
+    "audience": [
+      "gift"
+    ],
+    "price": 1530,
+    "material": "Cotton",
+    "fabricWeight": null,
+    "fit": null,
+    "printMethod": null,
+    "leadTimeDays": null,
+    "dispatch": "Nairobi",
+    "stock": 20,
+    "stockCountedAt": "2026-11-17T19:42:00+03:00",
+    "photos": [
+      {
+        "src": "/img/tee-trust-gods-plan-1-800.4e1700db.webp",
+        "alt": "Render of the back of a black t-shirt printed with the words Trust God's plan in tan lettering",
+        "width": 800,
+        "height": 1067
+      }
+    ],
+    "photoKind": "render",
+    "sizes": [
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "XL",
+        "chestCm": null,
+        "lengthCm": null
+      }
+    ],
+    "colours": [
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
+      }
+    ]
+  },
+  {
     "slug": "tee-trust-no-one",
     "name": "The Outlook: Graphic Tee",
     "description": "Black t-shirt, \"Trust no one\" back print",
@@ -324,77 +395,6 @@
       {
         "src": "/img/tee-lion-back-print-3-800.c040a9d0.webp",
         "alt": "Render of the front and back of a man in a black t-shirt, the back printed with a lion in sunglasses and a gold chain, grey studio backdrop",
-        "width": 800,
-        "height": 1067
-      }
-    ],
-    "photoKind": "render",
-    "sizes": [
-      {
-        "label": "S",
-        "chestCm": null,
-        "lengthCm": null
-      },
-      {
-        "label": "M",
-        "chestCm": null,
-        "lengthCm": null
-      },
-      {
-        "label": "L",
-        "chestCm": null,
-        "lengthCm": null
-      },
-      {
-        "label": "XL",
-        "chestCm": null,
-        "lengthCm": null
-      }
-    ],
-    "colours": [
-      {
-        "label": "Black",
-        "available": true
-      },
-      {
-        "label": "White",
-        "available": true
-      },
-      {
-        "label": "Blue",
-        "available": true
-      },
-      {
-        "label": "Red",
-        "available": true
-      },
-      {
-        "label": "Grey",
-        "available": true
-      }
-    ]
-  },
-  {
-    "slug": "tee-trust-gods-plan",
-    "name": "The Covenant: Graphic Tee",
-    "description": "Black t-shirt, \"Trust God's plan\" back print",
-    "category": "t-shirts",
-    "audience": [
-      "gift"
-    ],
-    "price": 1530,
-    "material": "Cotton",
-    "fabricWeight": null,
-    "fit": null,
-    "printMethod": null,
-    "leadTimeDays": null,
-    "dispatch": "Nairobi",
-    "stock": 20,
-    "stockCountedAt": "2026-11-17T19:42:00+03:00",
-    "photos": [
-      {
-        "src": "/img/tee-trust-gods-plan-1-800.4e1700db.webp",
-        "alt": "Render of the back of a black t-shirt printed with the words Trust God's plan in tan lettering",
         "width": 800,
         "height": 1067
       }
