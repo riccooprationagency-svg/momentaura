@@ -64,6 +64,11 @@ globalThis.__catalogue = [
   },
 ];
 
+/* The two shipped white tees that offer White and Black, for case 40 at the foot. */
+for (const slug of ["tee-white-line-art-face", "tee-white-yellow-hands"]) {
+  globalThis.__catalogue.push(JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8")).find((p) => p.slug === slug));
+}
+
 const { onRequest: adminOrders, _resetJwksCache, _resetBackfillCache, ensurePaidIndex } = await import(
   pathToFileURL(join(scratch, "admin", "orders.js")).href
 );
@@ -1486,6 +1491,25 @@ const ONE_TEE = [{ slug: "crew-tee", qty: 3, name: "Crew tee", unitPrice: 670 }]
   contains(l, "Kirinyaga, Kutus, Green kiosk", "with its delivery address");
   lacks(l, "Deposit", "and no plan wording");
   lacks(l, "undefined", "and nothing undefined");
+}
+
+/* 40. The white tees that offer Black: the shipped catalogue's own Black gallery is the picture */
+{
+  const SHIPPED_TEES = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"));
+  for (const slug of ["tee-white-line-art-face", "tee-white-yellow-hands"]) {
+    const tee = SHIPPED_TEES.find((p) => p.slug === slug);
+    const black = tee.colours.find((c) => c.label === "Black").photos[0].src;
+    for (const [colour, wanted] of [["Black", black], ["White", tee.photos[0].src]]) {
+      telegramCalls = [];
+      await settleOrder({
+        ref: `MA-${slug === "tee-white-yellow-hands" ? "YH" : "LA"}${colour === "Black" ? "BK" : "WH"}-0040`,
+        receipt: "RGX4A5B6C7",
+        items: [{ slug, qty: 1, colour, size: "M", name: tee.name, unitPrice: tee.price }],
+      });
+      contains(telegramCalls[0].body.text, `1x ${tee.name} (${colour}, M)`, `${slug}: colour and size on the line`);
+      eq(telegramCalls[1].body.photo, `https://momentaurastores.co.ke${wanted}`, `${slug} ${colour}: the right picture`);
+    }
+  }
 }
 
 /* Restore fetch */

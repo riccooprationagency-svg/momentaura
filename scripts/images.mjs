@@ -3,6 +3,7 @@
  * serve. Run by hand, when a shoot lands. Never part of `npm run build`.
  *
  *   node scripts/images.mjs <slug> <source> <alt> [<source> <alt> ...]
+ *   node scripts/images.mjs --colour <Colour> <slug> <source> <alt> [<source> <alt> ...]
  *   node scripts/images.mjs --hero <source> <alt> <left=slug,centre=slug,right=slug,joggers=slug>
  *   node scripts/images.mjs --banner <source> <alt> <slug>
  *
@@ -362,6 +363,17 @@ const USAGE =
 
 if (argv.length < 3 || (argv.length - 1) % 2 !== 0) die(`Usage:\n\n  ${USAGE}`);
 
+/* --colour <Colour> writes the same renditions into that colour's own gallery,
+ * colours[].photos, instead of the product's photos. The colour must already be
+ * listed on the product in products.json. Files are named <slug>-<colour>-<n>-...,
+ * so the prune below, which matches <slug>-<n>-..., never touches the other gallery. */
+let colourLabel = null;
+if (argv[0] === "--colour") {
+  colourLabel = argv[1];
+  argv.splice(0, 2);
+  if (!colourLabel) die("--colour needs a colour label.");
+}
+
 const [slug, ...rest] = argv;
 const sources = [];
 for (let i = 0; i < rest.length; i += 2) {
@@ -375,6 +387,12 @@ const product = catalogue.find((p) => p.slug === slug);
 if (!product) {
   die(`No product "${slug}" in src/data/products.json.\nSlugs: ${catalogue.map((p) => p.slug).join(", ")}`);
 }
+
+const colourEntry = colourLabel === null ? null : (product.colours ?? []).find((c) => c.label === colourLabel);
+if (colourLabel !== null && !colourEntry) {
+  die(`"${slug}" does not list the colour "${colourLabel}" in src/data/products.json. Add it there first.`);
+}
+const prefix = colourLabel === null ? slug : `${slug}-${colourLabel.toLowerCase()}`;
 
 /* ---------- encode ---------- */
 
@@ -444,7 +462,7 @@ for (const [index, { file, alt }] of sources.entries()) {
       ["avif", (p) => p.avif(AVIF)],
       ["webp", (p) => p.webp(WEBP)],
     ]) {
-      const name = `${slug}-${index + 1}-${width}.${hash}.${ext}`;
+      const name = `${prefix}-${index + 1}-${width}.${hash}.${ext}`;
       const info = await encode(
         sharp(bytes)
           .rotate() // apply EXIF orientation, then forget it
@@ -486,7 +504,7 @@ for (const [index, { file, alt }] of sources.entries()) {
  * committed, and served to nobody. Only this slug's files are considered; every
  * other product's are none of this run's business. */
 const stale = readdirSync(OUT).filter(
-  (f) => new RegExp(`^${slug}-\\d+-\\d+\\.[0-9a-f]{8}\\.(avif|webp)$`).test(f) && !written.has(f)
+  (f) => new RegExp(`^${prefix}-\\d+-\\d+\\.[0-9a-f]{8}\\.(avif|webp)$`).test(f) && !written.has(f)
 );
 for (const f of stale) rmSync(join(OUT, f));
 
@@ -495,7 +513,8 @@ for (const f of stale) rmSync(join(OUT, f));
 /* Assigned into the existing object so `photos` keeps its place between `stock`
  * and `sizes`. A rebuilt object would reorder the file and turn every future
  * image run into a diff nobody can read. */
-product.photos = photos;
+if (colourEntry) colourEntry.photos = photos;
+else product.photos = photos;
 writeFileSync(CATALOGUE, `${JSON.stringify(catalogue, null, 2)}\n`, "utf8");
 
 /* ---------- say what happened ---------- */
