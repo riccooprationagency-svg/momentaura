@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eatDay, flipReasons } from "./rebuild-day.mjs";
+import { christmasState, weekdayDate } from "../src/lib/christmas-state.js";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "rebuild-day.mjs");
 
@@ -86,6 +87,46 @@ for (const [label, campaign] of [
   }
   check(threw, `${label} is an error, not "no flip today"`);
 }
+
+/* The Christmas strip shares the one scheduled rebuild: the day after lastOrderOn
+   is a flip day, and both dates null never is. */
+const XMAS_NONE = { lastOrderOn: null, deliveredBy: null };
+const XMAS = { lastOrderOn: "2026-12-18", deliveredBy: "2026-12-24" };
+const xmasExpect = (label, xmas, now, reasons, campaign = NONE) => {
+  const got = flipReasons(campaign, now, xmas);
+  check(JSON.stringify(got) === JSON.stringify(reasons), label, `got ${JSON.stringify(got)}`);
+};
+console.log("\n  christmas strip - rebuild days and render state\n");
+xmasExpect("christmas null: no call", XMAS_NONE, run("2026-12-19"), []);
+xmasExpect("christmas null on 1 January: no call", XMAS_NONE, run("2027-01-01"), []);
+xmasExpect("lastOrderOn today: no call", XMAS, run("2026-12-18"), []);
+xmasExpect("the day after lastOrderOn: call", XMAS, run("2026-12-19"), ["lastOrderOn was yesterday"]);
+xmasExpect("two days after lastOrderOn: no call", XMAS, run("2026-12-20"), []);
+xmasExpect("1 January with christmas dates set: call", XMAS, run("2027-01-01"), ["1 January"]);
+{
+  let threw = false;
+  try { flipReasons(NONE, run("2026-12-19"), { lastOrderOn: "2026-12-18", deliveredBy: null }); } catch { threw = true; }
+  check(threw, "one christmas date null is an error, not \"no flip today\"");
+}
+
+/* The state the strip renders in. "today" is an EAT date string, as buildDay()
+   supplies it. */
+const state = (xmas, today) => christmasState(xmas, today);
+check(state(XMAS_NONE, "2026-12-10") === "none", "null dates: the strip renders nothing");
+check(state({ lastOrderOn: "2026-12-18", deliveredBy: null }, "2026-12-10") === "none", "one date null: the strip renders nothing");
+check(state(XMAS, "2026-12-10") === "open", "before lastOrderOn: the strip renders open");
+check(state(XMAS, "2026-12-18") === "open", "on lastOrderOn: still open");
+check(state(XMAS, "2026-12-19") === "closed", "the day after lastOrderOn: closed");
+check(state(XMAS, "2027-01-02") === "closed", "long after: closed");
+/* The same instant, through the build's own EAT reading: 21:30 UTC on 18 December
+   is already 19 December in Nairobi, so the strip is closed then. */
+check(state(XMAS, eatDay(at("2026-12-18T20:59:00Z"))) === "open", "20:59 UTC on lastOrderOn is still open in EAT");
+check(state(XMAS, eatDay(at("2026-12-18T21:00:00Z"))) === "closed", "21:00 UTC on lastOrderOn is midnight in EAT: closed");
+
+/* Weekdays are computed. 18 December 2026 is a Friday, 24 December a Thursday. */
+check(weekdayDate("2026-12-18") === "Friday 18 December", "weekday computed: 2026-12-18", weekdayDate("2026-12-18"));
+check(weekdayDate("2026-12-24") === "Thursday 24 December", "weekday computed: 2026-12-24", weekdayDate("2026-12-24"));
+check(weekdayDate("2027-01-01") === "Friday 1 January", "weekday computed: 2027-01-01, no zero pad", weekdayDate("2027-01-01"));
 
 /* The script as the workflow runs it: what it prints, what it writes to
    GITHUB_OUTPUT, and how it exits. */
