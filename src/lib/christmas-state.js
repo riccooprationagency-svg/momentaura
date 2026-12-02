@@ -16,13 +16,23 @@ export const weekdayDate = (iso) => {
   return `${WEEKDAYS[day.getUTCDay()]} ${d} ${MONTHS[m - 1]}`;
 };
 
-/** @typedef {"none" | "open" | "closed"} ChristmasState */
+/** @typedef {"none" | "open" | "passed"} ChristmasState */
 
-/** none with null dates; open through lastOrderOn inclusive; closed the day after.
+/** The strip's three states, from the data and the EAT date.
+ *
+ *  open    today is on or before lastOrderOn, and at least one pajama set is in
+ *          stock. With none in stock there is nothing to order by that date, so
+ *          the strip says nothing rather than something untrue.
+ *  passed  after lastOrderOn, through deliveredBy inclusive.
+ *  none    null dates, or after deliveredBy.
+ *
  *  @param {{ lastOrderOn: string | null, deliveredBy: string | null }} dates
  *  @param {string} today  ISO date in EAT
+ *  @param {boolean} stocked  at least one pajama product has stock above 0 at build
  *  @returns {ChristmasState} */
-export const christmasState = (dates, today) => {
+export const christmasState = (dates, today, stocked) => {
   if (dates.lastOrderOn === null || dates.deliveredBy === null) return "none";
-  return today <= dates.lastOrderOn ? "open" : "closed";
+  if (today > dates.deliveredBy) return "none";
+  if (today <= dates.lastOrderOn) return stocked ? "open" : "none";
+  return "passed";
 };

@@ -8,10 +8,15 @@
 // wrapper, no spacing. Delivery wording is limited to what /delivery already says
 // about Nairobi; nothing here speaks for any other county.
 //
-// After lastOrderOn the strip reads closed, in muted mono with no fill. The Seal
-// stamp is the docket Stock row's alone, one per page, in a detail view only, so
-// it is not spent here. CLAUDE.md's capacity-notice line says the component turns
-// Seal; the stamp rule is the narrower one and wins.
+// Three states. open: the two dates and the button. passed: after lastOrderOn and
+// through deliveredBy, one muted mono line and nothing else, because checkout
+// still works and the strip must not say otherwise. none: nothing. Open also needs
+// a pajama set in stock at build, or it is none.
+//
+// No Seal fill and no accent on the passed line. The Seal stamp is the docket
+// Stock row's alone, one per page, in a detail view only. CLAUDE.md's
+// capacity-notice line says the component turns Seal; the stamp rule is the
+// narrower one and wins.
 //
 // The ghost pill is the one button. No script, no motion, no icon, no image.
 import { christmas, christmasState, weekdayDate } from "../lib/christmas";
@@ -35,7 +40,7 @@ const state = christmasState();
             <a class="xmas__pill" href="/pajamas">See the pajamas</a>
           </>
         ) : (
-          <p class="xmas__label xmas__label--closed">Christmas orders closed</p>
+          <p class="xmas__note">Christmas delivery cut-off has passed.</p>
         )}
       </div>
     </div>
@@ -76,8 +81,11 @@ const state = christmasState();
     color: var(--fg-muted);
   }
 
-  .xmas__label--closed {
-    flex: 1;
+  .xmas__note {
+    min-height: var(--tap-target);
+    display: inline-flex;
+    align-items: center;
+    color: var(--fg-muted);
   }
 
   /* A ghost pill: transparent, 1px cream border. The hover changes the border

@@ -12,9 +12,10 @@
  *   endsOn
  *   1 January         the footer year
  *
- * The Christmas strip (src/data/christmas.json) adds one more: the day after
- * lastOrderOn, when it flips to closed. It is read the same way, so there is one
- * scheduled rebuild and not two.
+ * The Christmas strip (src/data/christmas.json) adds two more: the day after
+ * lastOrderOn, when it goes from open to passed, and the day after deliveredBy,
+ * when it goes to nothing. It is read the same way, so there is one scheduled
+ * rebuild and not two.
  *
  * With both dates null it is never a flip day, 1 January included.
  *
@@ -71,6 +72,7 @@ export function flipReasons({ startsOn, endsOn }, now, xmas = { lastOrderOn: nul
       }
     }
     if (today === dayAfter(lastOrderOn)) reasons.push("lastOrderOn was yesterday");
+    if (today === dayAfter(deliveredBy)) reasons.push("deliveredBy was yesterday");
   }
   /* 1 January only when some date is set, as before. */
   const anySet = !(startsOn === null && endsOn === null) || xmasSet;
