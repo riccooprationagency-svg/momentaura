@@ -36,6 +36,8 @@ still a gate; one that grows without an argument each time is a comment.
 Apparel and accessories — t-shirts, hoodies, sweatshirts, bags, watches, necklaces.
 Nairobi, Kenya. Prices in KSh. Payment by M-Pesa.
 
+Dated 2 December 2026, at the owner's instruction: three test products (`test-item-a`, `test-item-b`, `test-item-c`) exist at KSh 5 with `test: true`, stock 0 and no photographs yet, and each is opened only for a live order by a temporary PR.
+
 ## The buyer
 
 Arrives **suspicious**, not curious. They have been burned by a vendor who took the
