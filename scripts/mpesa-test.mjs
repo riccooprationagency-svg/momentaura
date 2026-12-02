@@ -3467,12 +3467,11 @@ const ONE_OF_EACH = [
   { slug: "test-item-b", qty: 1, colour: "Black" },
   { slug: "test-item-c", qty: 1 },
 ];
-await check("TI1. the three shipped test items are KSh 5 test products with no photograph, at stock 1", async () => {
-  // TEMPORARY (PR test-items-open, 2 December 2026): the three shipped test items are at stock 1 for one live order. The revert PR restores stock 0, stockCountedAt null and this case together.
+await check("TI1. the three shipped test items are KSh 5 test products with no photograph, at stock 0", async () => {
   for (const item of TEST_ITEMS) {
     eq(
-      [item.test, item.price, item.stock, typeof item.stockCountedAt, item.category, item.photos],
-      [true, 5, 1, "string", "accessories", []],
+      [item.test, item.price, item.stock, item.stockCountedAt, item.category, item.photos],
+      [true, 5, 0, null, "accessories", []],
       item.slug,
     );
   }
