@@ -16,6 +16,37 @@ export const weekdayDate = (iso) => {
   return `${WEEKDAYS[day.getUTCDay()]} ${d} ${MONTHS[m - 1]}`;
 };
 
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** @param {unknown} value */
+const isRealDate = (value) => {
+  if (typeof value !== "string") return false;
+  const m = ISO_DATE.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === value;
+};
+
+/** Both dates real ISO dates in order, or both null. Throws rather than correcting,
+ *  so a typo is a build that stops and not a strip that shows another day. Used by
+ *  the build (src/lib/christmas.ts) and by scripts/rebuild-day.mjs.
+ *  @param {{ lastOrderOn?: unknown, deliveredBy?: unknown }} dates */
+export const checkChristmas = (dates) => {
+  const { lastOrderOn, deliveredBy } = dates;
+  if (lastOrderOn === null && deliveredBy === null) return;
+  const fail = (/** @type {string} */ message) => {
+    throw new Error(`christmas.json: ${message}`);
+  };
+  if (!isRealDate(lastOrderOn)) fail(`"lastOrderOn" is ${JSON.stringify(lastOrderOn)} — a real ISO date like 2026-12-18, or both dates null.`);
+  if (!isRealDate(deliveredBy)) fail(`"deliveredBy" is ${JSON.stringify(deliveredBy)} — a real ISO date like 2026-12-24, or both dates null.`);
+  if (/** @type {string} */ (lastOrderOn) > /** @type {string} */ (deliveredBy)) fail(`"lastOrderOn" ${lastOrderOn} is after "deliveredBy" ${deliveredBy}.`);
+};
+
+/** True when at least one pajama set has stock above 0 at build. The strip's open
+ *  state states a date a buyer can order by, so it needs something to order.
+ *  @param {{ category: string, stock: number }[]} items */
+export const pajamasInStock = (items) => items.some((p) => p.category === "pajamas" && p.stock > 0);
+
 /** @typedef {"none" | "open" | "passed"} ChristmasState */
 
 /** The strip's three states, from the data and the EAT date.

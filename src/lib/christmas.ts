@@ -1,6 +1,6 @@
 import data from "../data/christmas.json";
 import { buildDay } from "./campaign";
-import { christmasState as stateOf } from "./christmas-state.js";
+import { checkChristmas, christmasState as stateOf, pajamasInStock as anyInStock } from "./christmas-state.js";
 import { products } from "./products";
 
 /* The Christmas order strip's two dates, read once at build and checked before
@@ -25,27 +25,10 @@ export interface Christmas {
   deliveredBy: string | null;
 }
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-const isRealDate = (value: unknown): value is string => {
-  if (typeof value !== "string") return false;
-  const m = ISO_DATE.exec(value);
-  if (!m) return false;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.toISOString().slice(0, 10) === value;
-};
-
-const fail = (message: string): never => {
-  throw new Error(`christmas.json: ${message}`);
-};
-
 const raw = data as unknown as Christmas;
 
-if (raw.lastOrderOn !== null || raw.deliveredBy !== null) {
-  if (!isRealDate(raw.lastOrderOn)) fail(`"lastOrderOn" is ${JSON.stringify(raw.lastOrderOn)} — a real ISO date like 2026-12-18, or both dates null.`);
-  if (!isRealDate(raw.deliveredBy)) fail(`"deliveredBy" is ${JSON.stringify(raw.deliveredBy)} — a real ISO date like 2026-12-24, or both dates null.`);
-  if (raw.lastOrderOn > raw.deliveredBy) fail(`"lastOrderOn" ${raw.lastOrderOn} is after "deliveredBy" ${raw.deliveredBy}.`);
-}
+/* The checks live in christmas-state.js so scripts/rebuild-day-test.mjs can run them. */
+checkChristmas(raw);
 
 export const christmas: Christmas = raw;
 
@@ -54,7 +37,7 @@ export type { ChristmasState } from "./christmas-state.js";
 
 /** True when at least one pajama set has stock above 0 at build. The strip's open
  *  state states a date a buyer can order by, so it needs something to order. */
-export const pajamasInStock: boolean = products.some((p) => p.category === "pajamas" && p.stock > 0);
+export const pajamasInStock: boolean = anyInStock(products);
 
 /** The strip's state today, in Nairobi, from the data file and the stock at build. */
 export const christmasState = (today: string = buildDay()) => stateOf(christmas, today, pajamasInStock);
