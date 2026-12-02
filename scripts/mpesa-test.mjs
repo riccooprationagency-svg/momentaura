@@ -125,6 +125,11 @@ const SHIPPED = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json
 const TEST_TEE = SHIPPED.find((p) => p.slug === "test-tshirt");
 if (!TEST_TEE) throw new Error("products.json has no test-tshirt entry");
 globalThis.__catalogue.push({ ...TEST_TEE, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" });
+/* The three KSh 5 test items, shipped at stock 0 and given stock the same way, for
+   the TI cases. Here because _order.js indexes the catalogue when it is imported. */
+const TEST_ITEMS = ["test-item-a", "test-item-b", "test-item-c"].map((slug) => SHIPPED.find((p) => p.slug === slug));
+const OPEN_ITEMS = TEST_ITEMS.map((item) => ({ ...item, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" }));
+globalThis.__catalogue.push(...OPEN_ITEMS);
 /* The shipped white tees and the two with no colour list, for the W cases at the foot. */
 for (const slug of ["tee-do-i-look-like-i-care", "tee-trust-gods-plan", "tee-trust-no-one", "tee-kwani-mi-hudo", "tee-lion-back-print", "tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-three-cats", "tee-white-woman-with-drink"]) {
   globalThis.__catalogue.push({ ...SHIPPED.find((p) => p.slug === slug) });
@@ -3452,6 +3457,68 @@ await check("X6. /order and /order-received: eight live rows per colour, the wit
     const stale = product.colours ? `${slug}|${colourOf(product)}|S` : `${slug}||S`;
     const page = runCart(JSON.stringify({ [stale]: 2 }), live);
     eq(page.stored(), {}, "an old-label line is dropped and the cart ends empty");
+  }
+});
+
+/* ================= the three KSh 5 test items ================= */
+
+const ONE_OF_EACH = [
+  { slug: "test-item-a", qty: 1, colour: "Black", size: "Oversized M" },
+  { slug: "test-item-b", qty: 1, colour: "Black" },
+  { slug: "test-item-c", qty: 1 },
+];
+await check("TI1. the three shipped test items are KSh 5 test products with no photograph, at stock 0", async () => {
+  for (const item of TEST_ITEMS) {
+    eq(
+      [item.test, item.price, item.stock, item.stockCountedAt, item.category, item.photos],
+      [true, 5, 0, null, "accessories", []],
+      item.slug,
+    );
+  }
+});
+
+await check("TI2. ONE OF EACH to Nairobi CBD pushes exactly 15, priced by the server whatever the client says", async () => {
+  const res = await push(CT(ONE_OF_EACH.map((line) => ({ ...line, price: 9999 })), { total: 1, amount: 1 }));
+  eq(res.status, 200, "status");
+  eq((await res.json()).total, 15, "total in the response");
+  eq(pushes[0].Amount, 15, "amount sent to Daraja");
+  eq((await record()).items.map((i) => [i.slug, i.unitPrice]), [["test-item-a", 5], ["test-item-b", 5], ["test-item-c", 5]], "three lines at 5");
+});
+
+await check("TI3. one of each to Nairobi outside the CBD pushes 15 plus the 200 fee", async () => {
+  const res = await push(CT(ONE_OF_EACH, { county: "nairobi-outside-cbd" }));
+  eq(res.status, 200, "status");
+  eq(pushes[0].Amount, 215, "amount sent to Daraja");
+});
+
+await check("TI4. the alert for that order names each line in its own shape, with a link to each product", async () => {
+  await push(CT(ONE_OF_EACH));
+  const { formatAlertMessage } = await load("_alert.js");
+  const text = formatAlertMessage(await record(), { SITE_ORIGIN: ORIGIN });
+  console.log(text.replace(/^/gm, "        | "));
+  has(
+    text,
+    [
+      "1x Test item A (Black, Oversized M)",
+      `Product: ${ORIGIN}/products/test-item-a/`,
+      "1x Test item B (Black)",
+      `Product: ${ORIGIN}/products/test-item-b/`,
+      "1x Test item C",
+      `Product: ${ORIGIN}/products/test-item-c/`,
+    ].join("\n"),
+    "the three item lines and their links",
+  );
+  has(text, "KSh 15", "the total");
+});
+
+await check("TI5. at the shipped stock of 0 the same basket is refused and nothing is pushed", async () => {
+  OPEN_ITEMS.forEach((item) => (item.stock = 0));
+  try {
+    const res = await push(CT(ONE_OF_EACH));
+    eq(res.status, 409, "status");
+    eq(pushes.length, 0, "nothing pushed");
+  } finally {
+    OPEN_ITEMS.forEach((item) => (item.stock = 5));
   }
 });
 
