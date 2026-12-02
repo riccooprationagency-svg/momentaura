@@ -2362,9 +2362,17 @@ function stripViolations(pages) {
        data-colour-gallery is not the candidate. Where every gallery is visible, or there
        are no colour galleries, this is exactly the first main image as before. A page
        whose first colour has one photograph has no strip there and nothing to check. */
+    /* "Inside" means a hidden wrapper that is still open at the slide, so the divs
+       are counted open and closed. The nearest wrapper written earlier is not
+       enough: a gallery shared by the colours without pictures stands after the
+       closed, hidden ones, and is the first thing the buyer sees. */
     const inHiddenColour = (at) => {
-      const opens = [...html.slice(0, at).matchAll(/<div\b[^>]*\sdata-colour-gallery=[^>]*>/gi)];
-      return opens.length > 0 && /\shidden(?=[\s>=/])/i.test(opens[opens.length - 1][0]);
+      const open = [];
+      for (const [tag] of html.slice(0, at).replace(/<!--[\s\S]*?-->/g, "").matchAll(/<\/?div\b[^>]*>/gi)) {
+        if (tag.startsWith("</")) open.pop();
+        else open.push(tag);
+      }
+      return open.some((t) => /\sdata-colour-gallery=/i.test(t) && /\shidden(?=[\s>=/])/i.test(t));
     };
     const seen = slides.filter((s) => !inHiddenColour(s.index));
     if (seen.length > 0) {
@@ -2412,6 +2420,8 @@ function stripViolations(pages) {
       `<div data-colour-gallery="White"><div class="gallery"><picture><img src="/img/m.webp" alt="m" width="3" height="4" loading="eager"></picture></div></div><div data-colour-gallery="Black" hidden>${strip({ s: [true, true, true] })}</div>`, null],
     ["a lazy first image in the VISIBLE colour gallery still fails",
       `<div data-colour-gallery="White">${strip({ s: [true, true, true] })}</div><div data-colour-gallery="Black" hidden>${strip()}</div>`, "the first main image is lazy"],
+    ["a lazy first image in a shared gallery AFTER a closed hidden wrapper still fails",
+      `<div data-colour-gallery="Black" hidden><div class="gallery"><picture><img src="/img/m.webp" alt="m" width="3" height="4" loading="lazy"></picture></div></div><div class="shared">${strip({ s: [true, true, true] })}</div>`, "the first main image is lazy"],
     ["a gallery script beside the cart", strip({ scripts: cart + `<script type="module" src="/_astro/gallery.Zz9.js"></script>` }), "not the cart  /_astro/gallery.Zz9.js"],
     ["an inline script", strip({ scripts: cart + `<script>go()</script>` }), "not the cart  (inline)"],
   ];
