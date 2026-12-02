@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eatDay, flipReasons } from "./rebuild-day.mjs";
-import { checkChristmas, christmasState, pajamasInStock, weekdayDate } from "../src/lib/christmas-state.js";
+import { bannerVisible, checkChristmas, christmasState, pajamasInStock, weekdayDate } from "../src/lib/christmas-state.js";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "rebuild-day.mjs");
 
@@ -137,6 +137,32 @@ check(state(XMAS, eatDay(at("2026-12-18T20:59:00Z"))) === "open", "20:59 UTC on 
 check(state(XMAS, eatDay(at("2026-12-18T21:00:00Z"))) === "passed", "21:00 UTC on lastOrderOn is midnight in EAT: passed");
 check(state(XMAS, eatDay(at("2026-12-24T20:59:00Z"))) === "passed", "24 December 23:59 in Nairobi: still passed");
 check(state(XMAS, eatDay(at("2026-12-24T21:00:00Z"))) === "none", "25 December 00:00 in Nairobi: nothing");
+
+/* The homepage banner: one rule, bannerVisible(), which the component and
+   src/lib/banner.ts call and do not repeat. It shows through lastOrderOn while the
+   banner's product has stock, and is gone the same morning the strip flips. It does
+   not key off the strip's state: "none" there also means "after deliveredBy". */
+const BANNER_STOCK = 20;
+check(bannerVisible(XMAS_NONE, "2026-12-10", BANNER_STOCK) === false, "banner: dates null hides it");
+check(bannerVisible({ lastOrderOn: "2026-12-18", deliveredBy: null }, "2026-12-10", BANNER_STOCK) === false, "banner: one date null hides it");
+check(bannerVisible(XMAS, "2026-12-02", BANNER_STOCK) === true, "banner: well before lastOrderOn shows it");
+check(bannerVisible(XMAS, eatDay(at("2026-12-18T20:59:00Z")), BANNER_STOCK) === true, "banner: 18 December 23:59 in Nairobi shows it");
+check(bannerVisible(XMAS, eatDay(at("2026-12-18T21:00:00Z")), BANNER_STOCK) === false, "banner: 19 December 00:00 in Nairobi hides it");
+check(bannerVisible(XMAS, "2026-12-24", BANNER_STOCK) === false, "banner: the passed window hides it, which is where it differs from the strip");
+check(bannerVisible(XMAS, "2026-12-10", 0) === false, "banner: stock 0 hides it");
+check(bannerVisible(XMAS, "2026-12-10", 1) === true, "banner: stock 1 shows it");
+check(bannerVisible(XMAS, "2026-12-10", undefined) === false, "banner: a product not in the catalogue hides it");
+check(bannerVisible(XMAS, "2026-12-10", null) === false, "banner: no stock figure hides it");
+{
+  /* The date test lives in one place. A copy of it in the component or in
+     banner.ts is a second rule that can disagree with this one. */
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const file of ["src/components/ChristmasBanner.astro", "src/lib/banner.ts"]) {
+    /* Comments may name the dates; code may not use them. */
+    const text = readFileSync(join(here, "..", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*\/\/.*$/gm, "");
+    check(!/lastOrderOn|deliveredBy|buildDay|new Date|Date\.now/.test(text), `banner: ${file} carries no date logic of its own`);
+  }
+}
 
 /* The same validation the build runs, and the stock the open state depends on. */
 const throws = (fn) => { try { fn(); return false; } catch { return true; } };

@@ -26,7 +26,8 @@
  *   V24 no unlisted product is in the sitemap
  *   V25 no product name carries a banned word
  *   V26 the campaign switches off the day after endsOn
- *   V27 a photograph has all three widths; a render has exactly the widths it records
+ *   V27 a photograph has all three widths; a render has exactly the widths it records;
+ *       the Christmas banner has 800 and 1200 in both formats and nothing else
  *
  * V2 and V3 guard the constraint CLAUDE.md calls the single most important in
  * the file, and the one most likely to erode silently: the accent means "you
@@ -3195,6 +3196,60 @@ function widthProblems(items, files) {
   console.log(
     `  V27 picture widths    ${pictures.length} picture(s), ${pictures.filter((p) => p.widths).length} capped render(s), ${found.length ? `${found.length} PROBLEM(S)` : "every one has its widths and no others"}`
   );
+}
+
+/* The Christmas banner is not in products.json, so the loop above never sees it,
+ * and this is where its widths are held. Its recipe is 800 and 1200, by design:
+ * the source is 1774 wide, so there is no upscale, and a 400 would be a file no
+ * layout asks for (the banner is never smaller than a phone's width). It is exempted
+ * from the three-width rule for photographs by being checked here against its own
+ * list, not by loosening the check above. The renditions of exactly one hash must
+ * be in public/img/, in both formats, and no other banner file may sit beside them. */
+function bannerWidthProblems(banner, files) {
+  const out = [];
+  if (!banner) return out;
+  const m = /^\/img\/christmas-banner-800\.([0-9a-f]{8})\.webp$/.exec(banner.src ?? "");
+  if (!m) return [`christmasBanner has a src scripts/images.mjs --banner would not write: ${banner.src}`];
+  if ((banner.widths ?? []).join() !== "800,1200") out.push(`christmasBanner records widths ${(banner.widths ?? []).join(", ")}, not 800, 1200`);
+  const want = new Set([800, 1200].flatMap((w) => ["avif", "webp"].map((ext) => `christmas-banner-${w}.${m[1]}.${ext}`)));
+  for (const name of want) if (!files.includes(name)) out.push(`christmasBanner is missing ${name}`);
+  for (const name of files) {
+    if (/^christmas-banner-\d+\.[0-9a-f]{8}\.(avif|webp)$/.test(name) && !want.has(name)) {
+      out.push(`christmasBanner has ${name}, a rendition its recipe does not make`);
+    }
+  }
+  return out;
+}
+
+{
+  const set = (hash, widths) => widths.flatMap((w) => [`christmas-banner-${w}.${hash}.avif`, `christmas-banner-${w}.${hash}.webp`]);
+  const entry = (widths) => ({ src: "/img/christmas-banner-800.aaaaaaaa.webp", widths });
+  const cases = [
+    ["a banner with 800 and 1200", entry([800, 1200]), set("aaaaaaaa", [800, 1200]), null],
+    ["no banner", null, set("aaaaaaaa", [800, 1200]), null],
+    ["a banner with a 400 beside it", entry([800, 1200]), set("aaaaaaaa", [400, 800, 1200]), "christmas-banner-400.aaaaaaaa.avif, a rendition its recipe does not make"],
+    ["a banner with no 1200", entry([800, 1200]), set("aaaaaaaa", [800]), "is missing christmas-banner-1200.aaaaaaaa.avif"],
+    ["a banner recording 400 and 800", entry([400, 800]), set("aaaaaaaa", [800, 1200]), "records widths 400, 800"],
+    ["a stale hash left behind", entry([800, 1200]), [...set("aaaaaaaa", [800, 1200]), ...set("bbbbbbbb", [800])], "christmas-banner-800.bbbbbbbb.avif, a rendition its recipe does not make"],
+  ];
+  let ok = 0;
+  for (const [label, banner, files, mustSay] of cases) {
+    const found = bannerWidthProblems(banner, files);
+    if (mustSay === null) {
+      if (found.length === 0) ok++;
+      else fail("V27", `banner self-test: ${label} should pass, got: ${found.join("; ")}`);
+    } else if (found.some((message) => message.includes(mustSay))) ok++;
+    else fail("V27", `banner self-test: ${label} should fail saying "${mustSay}", got: ${found.join("; ") || "no problem"}`);
+  }
+  console.log(`  V27 banner self-test  ${ok}/${cases.length} fixtures behave (2 pass, 4 fail by name)`);
+}
+
+{
+  const dir = join(ROOT, "public", "img");
+  const banner = JSON.parse(readFileSync(join(ROOT, "src", "data", "site.json"), "utf8")).christmasBanner ?? null;
+  const found = bannerWidthProblems(banner, existsSync(dir) ? readdirSync(dir) : []);
+  for (const message of found) fail("V27", message);
+  console.log(`  V27 banner widths     ${banner ? `800 and 1200 in both formats${found.length ? `, ${found.length} PROBLEM(S)` : ", nothing else"}` : "no banner set"}`);
 }
 
 /* ---------- report ---------- */

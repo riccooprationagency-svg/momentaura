@@ -67,3 +67,22 @@ export const christmasState = (dates, today, stocked) => {
   if (today <= dates.lastOrderOn) return stocked ? "open" : "none";
   return "passed";
 };
+
+/** The homepage banner's visibility, one rule in one place. It shows only while
+ *  the strip could still say "order by": both dates set and today on or before
+ *  lastOrderOn, and only while the banner's product has stock above 0 at build.
+ *  It does not key off christmasState(): "none" there also means "after
+ *  deliveredBy", and the banner has no use for the passed window. With
+ *  lastOrderOn 2026-12-18 it shows through 18 December and is gone on 19
+ *  December, the morning scripts/rebuild-day.mjs already rebuilds for the strip.
+ *
+ *  @param {{ lastOrderOn: string | null, deliveredBy: string | null }} dates
+ *  @param {string} today  ISO date in EAT
+ *  @param {number | null | undefined} stock  the banner product's stock, null or undefined when it is not in the catalogue
+ *  @returns {boolean} */
+export const bannerVisible = (dates, today, stock) =>
+  dates.lastOrderOn !== null &&
+  dates.deliveredBy !== null &&
+  today <= dates.lastOrderOn &&
+  typeof stock === "number" &&
+  stock > 0;

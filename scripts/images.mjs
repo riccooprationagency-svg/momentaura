@@ -4,6 +4,7 @@
  *
  *   node scripts/images.mjs <slug> <source> <alt> [<source> <alt> ...]
  *   node scripts/images.mjs --hero <source> <alt> <left=slug,centre=slug,right=slug,joggers=slug>
+ *   node scripts/images.mjs --banner <source> <alt> <slug>
  *
  *   node scripts/images.mjs crew-tee \
  *     "D:/shoot/2026-09/crew-tee-front.CR3" "Crew tee laid flat, front" \
@@ -238,11 +239,119 @@ const heroMode = async (args) => {
   console.log(`\n  src/data/site.json  heroImage: ${base.src}  ${base.width}x${base.height}\n`);
 };
 
+/* ---------- banner mode ----------
+ *
+ * The homepage Christmas banner is one 2:1 render of one product, so it takes
+ * neither the 3:4 crop nor the hero's trim, and it writes neither products.json
+ * nor heroImage. It is its own surface with its own key, site.json
+ * "christmasBanner", and its own authorisation line in CLAUDE.md (Imagery).
+ *
+ *   - 2:1, no crop: the source must already be 2:1 to within a pixel, because a
+ *     crop would cut the subject and a stretch would distort her;
+ *   - AVIF and WebP at 800 and 1200 wide. The source has to be at least 1200 wide:
+ *     no upscaling. That is why this recipe has no 400, and V27 holds the banner
+ *     to exactly these two widths rather than the three a photograph has;
+ *   - width and height are read back off the encoded WebP at the base width;
+ *   - no empty alt text and no file over the ceiling, said here at the moment of
+ *     writing and not only later by V14;
+ *   - the slug must be a product in products.json, which src/lib/banner.ts checks
+ *     again at build.
+ *
+ * Changing any number in BANNER_RECIPE changes every URL, for the reason RECIPE
+ * does above.
+ */
+const BANNER_WIDTHS = [800, 1200];
+const BANNER_BASE = 800;
+const BANNER_RECIPE = `banner-v1|${BANNER_WIDTHS.join(",")}|2:1|avif${AVIF.quality}/${AVIF.effort}|webp${WEBP.quality}/${WEBP.effort}`;
+
+const bannerMode = async (args) => {
+  if (args.length !== 3) {
+    die(
+      "Usage:\n\n  node scripts/images.mjs --banner <source> <alt> <slug>\n\n" +
+        "  The alt text is not optional and the script will not invent it. The slug must\n" +
+        "  be a product in src/data/products.json."
+    );
+  }
+  const [file, rawAlt, rawSlug] = args;
+  const alt = rawAlt.trim();
+  const slug = rawSlug.trim();
+  if (alt === "") die("No alt text. Say what the picture shows.");
+  if (!existsSync(file)) die(`No such file: ${file}`);
+  if (!JSON.parse(readFileSync(CATALOGUE, "utf8")).some((p) => p.slug === slug)) {
+    die(`"${slug}" is not in src/data/products.json.`);
+  }
+
+  const bytes = readFileSync(file);
+  const hash = createHash("sha256").update(bytes).update(BANNER_RECIPE).digest("hex").slice(0, 8);
+
+  const meta = await sharp(bytes).metadata();
+  const rotated = (meta.orientation ?? 1) >= 5;
+  const w = rotated ? meta.height : meta.width;
+  const h = rotated ? meta.width : meta.height;
+  if (Math.abs(w - 2 * h) > 1) {
+    die(`${basename(file)} is ${w}x${h}. The banner is 2:1 and is not cropped. Export it at 2:1.`);
+  }
+  const top = BANNER_WIDTHS[BANNER_WIDTHS.length - 1];
+  if (w < top) {
+    die(`${basename(file)} is ${w} wide. The largest rendition is ${top}. Upscaling would invent detail.`);
+  }
+
+  mkdirSync(OUT, { recursive: true });
+  const written = new Set();
+  const report = [`  ${basename(file)}  ${w}x${h} -> 2:1, no crop`];
+  let base = null;
+
+  for (const width of BANNER_WIDTHS) {
+    const height = Math.round(width / 2);
+    for (const [ext, encode] of [
+      ["avif", (p) => p.avif(AVIF)],
+      ["webp", (p) => p.webp(WEBP)],
+    ]) {
+      const name = `christmas-banner-${width}.${hash}.${ext}`;
+      const out = await encode(sharp(bytes).rotate().resize(width, height)).toFile(join(OUT, name));
+      written.add(name);
+      const size = statSync(join(OUT, name)).size;
+      report.push(`    /img/${name.padEnd(40)} ${String(size).padStart(7)} bytes  ${out.width}x${out.height}`);
+      if (size > CEILING) {
+        rmSync(join(OUT, name));
+        die(
+          `/img/${name} is ${size} bytes, over the ${CEILING}-byte ceiling.\n` +
+            `  Lower the quality in AVIF/WEBP above, and change BANNER_RECIPE with it.`
+        );
+      }
+      if (width === BANNER_BASE && ext === "webp") base = { src: `/img/${name}`, width: out.width, height: out.height };
+    }
+  }
+
+  for (const f of readdirSync(OUT)) {
+    if (/^christmas-banner-\d+\.[0-9a-f]{8}\.(avif|webp)$/.test(f) && !written.has(f)) rmSync(join(OUT, f));
+  }
+
+  /* Written as text into the one line the file reserves for it, as --hero does. */
+  const entry = { ...base, alt, kind: "render", slug, widths: BANNER_WIDTHS };
+  const SITE = join(ROOT, "src", "data", "site.json");
+  const text = readFileSync(SITE, "utf8");
+  const block = JSON.stringify(entry, null, 2).replace(/\n/g, "\n  ");
+  const pattern = /^(  "christmasBanner": )(null|\{[\s\S]*?\n  \})(,?)$/m;
+  if (!pattern.test(text)) die('src/data/site.json has no "christmasBanner" key to write into.');
+  const next = text.replace(pattern, (_m, key, _old, comma) => `${key}${block}${comma}`);
+  JSON.parse(next);
+  writeFileSync(SITE, next, "utf8");
+
+  console.log("\n  Christmas banner\n");
+  for (const line of report) console.log(line);
+  console.log(`\n  src/data/site.json  christmasBanner: ${base.src}  ${base.width}x${base.height}  (${slug})\n`);
+};
+
 /* ---------- arguments ---------- */
 
 const argv = process.argv.slice(2);
 if (argv[0] === "--hero") {
   await heroMode(argv.slice(1));
+  process.exit(0);
+}
+if (argv[0] === "--banner") {
+  await bannerMode(argv.slice(1));
   process.exit(0);
 }
 const USAGE =
