@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eatDay, flipReasons } from "./rebuild-day.mjs";
-import { christmasState, weekdayDate } from "../src/lib/christmas-state.js";
+import { checkChristmas, christmasState, pajamasInStock, weekdayDate } from "../src/lib/christmas-state.js";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "rebuild-day.mjs");
 
@@ -102,6 +102,15 @@ xmasExpect("christmas null on 1 January: no call", XMAS_NONE, run("2027-01-01"),
 xmasExpect("lastOrderOn today: no call", XMAS, run("2026-12-18"), []);
 xmasExpect("the day after lastOrderOn: call", XMAS, run("2026-12-19"), ["lastOrderOn was yesterday"]);
 xmasExpect("two days after lastOrderOn: no call", XMAS, run("2026-12-20"), []);
+xmasExpect("deliveredBy today: no call", XMAS, run("2026-12-24"), []);
+xmasExpect("the day after deliveredBy: call", XMAS, run("2026-12-25"), ["deliveredBy was yesterday"]);
+/* At the instant, not the label: the cron fires at 21:07 UTC, which is 00:07 in Nairobi. */
+xmasExpect("18 December 23:59 Nairobi: no call", XMAS, at("2026-12-18T20:59:00Z"), []);
+xmasExpect("19 December 00:00 Nairobi: call", XMAS, at("2026-12-18T21:00:00Z"), ["lastOrderOn was yesterday"]);
+xmasExpect("19 December 00:07 Nairobi, the first cron: call", XMAS, at("2026-12-18T21:07:00Z"), ["lastOrderOn was yesterday"]);
+xmasExpect("24 December 23:59 Nairobi: no call", XMAS, at("2026-12-24T20:59:00Z"), []);
+xmasExpect("25 December 00:00 Nairobi: call", XMAS, at("2026-12-24T21:00:00Z"), ["deliveredBy was yesterday"]);
+xmasExpect("25 December 00:19 Nairobi, the second cron: call", XMAS, at("2026-12-24T21:19:00Z"), ["deliveredBy was yesterday"]);
 xmasExpect("1 January with christmas dates set: call", XMAS, run("2027-01-01"), ["1 January"]);
 {
   let threw = false;
@@ -111,17 +120,37 @@ xmasExpect("1 January with christmas dates set: call", XMAS, run("2027-01-01"), 
 
 /* The state the strip renders in. "today" is an EAT date string, as buildDay()
    supplies it. */
-const state = (xmas, today) => christmasState(xmas, today);
+const state = (xmas, today, stocked = true) => christmasState(xmas, today, stocked);
 check(state(XMAS_NONE, "2026-12-10") === "none", "null dates: the strip renders nothing");
 check(state({ lastOrderOn: "2026-12-18", deliveredBy: null }, "2026-12-10") === "none", "one date null: the strip renders nothing");
 check(state(XMAS, "2026-12-10") === "open", "before lastOrderOn: the strip renders open");
 check(state(XMAS, "2026-12-18") === "open", "on lastOrderOn: still open");
-check(state(XMAS, "2026-12-19") === "closed", "the day after lastOrderOn: closed");
-check(state(XMAS, "2027-01-02") === "closed", "long after: closed");
-/* The same instant, through the build's own EAT reading: 21:30 UTC on 18 December
-   is already 19 December in Nairobi, so the strip is closed then. */
+check(state(XMAS, "2026-12-19") === "passed", "the day after lastOrderOn: passed");
+check(state(XMAS, "2026-12-24") === "passed", "on deliveredBy: still passed");
+check(state(XMAS, "2026-12-25") === "none", "the day after deliveredBy: nothing");
+check(state(XMAS, "2027-01-02") === "none", "long after: nothing, not closed for good");
+check(state(XMAS, "2026-12-10", false) === "none", "open day with no pajama set in stock: nothing");
+check(state(XMAS, "2026-12-19", false) === "passed", "passed day with no stock: passed, the cut-off has still passed");
+/* The same instant, through the build's own EAT reading: 21:00 UTC on 18 December
+   is already 19 December in Nairobi, so the strip has passed then. */
 check(state(XMAS, eatDay(at("2026-12-18T20:59:00Z"))) === "open", "20:59 UTC on lastOrderOn is still open in EAT");
-check(state(XMAS, eatDay(at("2026-12-18T21:00:00Z"))) === "closed", "21:00 UTC on lastOrderOn is midnight in EAT: closed");
+check(state(XMAS, eatDay(at("2026-12-18T21:00:00Z"))) === "passed", "21:00 UTC on lastOrderOn is midnight in EAT: passed");
+check(state(XMAS, eatDay(at("2026-12-24T20:59:00Z"))) === "passed", "24 December 23:59 in Nairobi: still passed");
+check(state(XMAS, eatDay(at("2026-12-24T21:00:00Z"))) === "none", "25 December 00:00 in Nairobi: nothing");
+
+/* The same validation the build runs, and the stock the open state depends on. */
+const throws = (fn) => { try { fn(); return false; } catch { return true; } };
+check(throws(() => checkChristmas({ lastOrderOn: "2026-12-24", deliveredBy: "2026-12-18" })), "lastOrderOn after deliveredBy throws");
+check(throws(() => checkChristmas({ lastOrderOn: "2026-12-18", deliveredBy: null })), "one date null throws");
+check(throws(() => checkChristmas({ lastOrderOn: "2026-12-32", deliveredBy: "2026-12-24" })), "a day that does not exist throws");
+check(!throws(() => checkChristmas(XMAS_NONE)), "both dates null is valid");
+check(!throws(() => checkChristmas(XMAS)), "the real dates are valid");
+check(throws(() => flipReasons(NONE, run("2026-12-19"), { lastOrderOn: "2026-12-24", deliveredBy: "2026-12-18" })), "the scheduled script rejects the same mistake");
+const SET = (stock) => ({ category: "pajamas", stock });
+check(pajamasInStock([SET(0), SET(0), SET(0)]) === false, "all three pajamas at stock 0: not in stock");
+check(pajamasInStock([SET(0), SET(20), SET(0)]) === true, "one pajama set in stock: in stock");
+check(pajamasInStock([SET(0), { category: "tees", stock: 20 }]) === false, "stock on another category does not count");
+check(state(XMAS, "2026-12-10", pajamasInStock([SET(0), SET(0), SET(0)])) === "none", "all three pajamas at 0, before lastOrderOn: nothing");
 
 /* Weekdays are computed. 18 December 2026 is a Friday, 24 December a Thursday. */
 check(weekdayDate("2026-12-18") === "Friday 18 December", "weekday computed: 2026-12-18", weekdayDate("2026-12-18"));

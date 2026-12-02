@@ -12,9 +12,10 @@
  *   endsOn
  *   1 January         the footer year
  *
- * The Christmas strip (src/data/christmas.json) adds one more: the day after
- * lastOrderOn, when it flips to closed. It is read the same way, so there is one
- * scheduled rebuild and not two.
+ * The Christmas strip (src/data/christmas.json) adds two more: the day after
+ * lastOrderOn, when it goes from open to passed, and the day after deliveredBy,
+ * when it goes to nothing. It is read the same way, so there is one scheduled
+ * rebuild and not two.
  *
  * With both dates null it is never a flip day, 1 January included.
  *
@@ -27,6 +28,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkChristmas } from "../src/lib/christmas-state.js";
 
 const DATA = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data");
 const CAMPAIGN = join(DATA, "campaign.json");
@@ -65,12 +67,9 @@ export function flipReasons({ startsOn, endsOn }, now, xmas = { lastOrderOn: nul
   const { lastOrderOn, deliveredBy } = xmas;
   const xmasSet = !(lastOrderOn === null && deliveredBy === null);
   if (xmasSet) {
-    for (const [key, value] of Object.entries({ lastOrderOn, deliveredBy })) {
-      if (!isRealDate(value)) {
-        throw new Error(`christmas.json: "${key}" is ${JSON.stringify(value)}. Both dates are real ISO dates, or both are null.`);
-      }
-    }
+    checkChristmas({ lastOrderOn, deliveredBy });
     if (today === dayAfter(lastOrderOn)) reasons.push("lastOrderOn was yesterday");
+    if (today === dayAfter(deliveredBy)) reasons.push("deliveredBy was yesterday");
   }
   /* 1 January only when some date is set, as before. */
   const anySet = !(startsOn === null && endsOn === null) || xmasSet;
