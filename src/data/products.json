@@ -711,12 +711,17 @@
     "dispatch": "Nairobi",
     "stock": 20,
     "stockCountedAt": "2026-11-18T22:59:07+03:00",
+    "description": "The t-shirt only. The red and black check trousers in the pictures are not included.",
     "photos": [
       {
-        "src": "/img/tee-white-woman-with-drink-1-800.d76fe0a9.webp",
-        "alt": "White t-shirt, flat on white and knotted at the hem, with a small MOMENTAURA mark at the chest and a print of a woman in sunglasses holding a glass and making a peace sign, wearing a hoodie that says DRAMATIC",
+        "src": "/img/tee-white-woman-with-drink-1-800.ba234462.webp",
+        "alt": "Render of a smiling woman in a white t-shirt with a small black M mark at the chest and a printed illustration of a woman in sunglasses holding a glass and making a peace sign, in red and black check trousers against a grey studio backdrop",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
@@ -784,6 +789,28 @@
         "chestCm": null,
         "lengthCm": null,
         "available": false
+      }
+    ],
+    "colours": [
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Black",
+        "available": true,
+        "photos": [
+          {
+            "src": "/img/tee-white-woman-with-drink-black-1-800.81855eda.webp",
+            "alt": "Render of a smiling woman in a black t-shirt with a small white M mark at the chest and the same DRAMATIC illustration of a woman holding a glass and making a peace sign, in red and black check trousers against a grey studio backdrop",
+            "width": 800,
+            "height": 1067,
+            "widths": [
+              400,
+              800
+            ]
+          }
+        ]
       }
     ]
   },
