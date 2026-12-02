@@ -257,6 +257,21 @@ for (const path of ["/for/men", "/for/men/", "/for/women", "/for/women/"]) {
   await passes(`a POST to ${path} is never redirected into losing its body`,
     `${CANONICAL}${path}`, "POST");
 }
+/* /products/tee-chest-logo was removed from the catalogue and 301s to /t-shirts. */
+for (const path of ["/products/tee-chest-logo", "/products/tee-chest-logo/"]) {
+  await redirects(`the canonical host 301s ${path} to /t-shirts`,
+    `${CANONICAL}${path}`, `${CANONICAL}/t-shirts`);
+  await redirects(`${path} preserves query parameters`,
+    `${CANONICAL}${path}?ref=wa`, `${CANONICAL}/t-shirts?ref=wa`);
+  await redirects(`the production pages host 301s ${path} to the canonical /t-shirts`,
+    `${prod}${path}`, `${CANONICAL}/t-shirts`);
+  await redirects(`a HEAD on ${path} redirects the same way`,
+    `${CANONICAL}${path}`, `${CANONICAL}/t-shirts`, "HEAD");
+  await passes(`a POST to ${path} is never redirected into losing its body`,
+    `${CANONICAL}${path}`, "POST");
+}
+await passes("a product that still exists is served, not redirected", `${CANONICAL}/products/crew-tee`);
+
 await passes("/for/gift itself is served, not redirected", `${CANONICAL}/for/gift`);
 
 await passes("THE M-PESA CALLBACK ON THE pages.dev HOST IS NEVER REDIRECTED",

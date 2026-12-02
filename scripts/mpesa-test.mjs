@@ -767,6 +767,19 @@ await check("a slug not in the catalogue is refused, never silently skipped", as
   eq(pushes.length, 0, "nothing was pushed for a partly unknown order");
 });
 
+await check("A PRODUCT REMOVED FROM THE CATALOGUE IS REFUSED WITH THE PHONE NUMBER, AND NOTHING IS PUSHED", async () => {
+  /* tee-chest-logo was taken out of products.json. A cart still holding it in a
+     buyer's localStorage, or an old tab, posts it. The fixture catalogue above
+     never contained it, which is the same position the real one is now in. */
+  const res = await push({ ...ORDER, items: [{ slug: "tee-chest-logo", qty: 1 }] });
+  eq(res.status, 422, "status");
+  const { message } = await res.json();
+  has(message, "no longer available", "says what happened");
+  has(message, "remove it", "says how to fix it");
+  has(message, globalThis.__site.contact.phone, "carries the phone number");
+  eq(pushes.length, 0, "nothing was pushed");
+});
+
 /* The 01 range is the half of Kenyan mobile numbering that 07 testing misses
    entirely: it normalises to 2541, not 2547, and a regex that only ever saw an
    07 number would pass while refusing every Airtel and Telkom line on the site. */
@@ -3242,6 +3255,19 @@ await check("an order holding only an old-format key ends as the empty state", a
   const page = runCart('{"guard-tee":2}', await liveKeys());
   eq(page.stored(), {}, "dropped");
   eq([page.found["[data-order-empty]"].hidden, page.found["[data-order-live]"].hidden], [false, true], "empty state");
+});
+
+await check("A CART HOLDING A REMOVED PRODUCT (tee-chest-logo) DISCARDS THAT LINE ON /order AND KEEPS THE REST", async () => {
+  /* The page renders a row per product in the catalogue, so a removed product
+     has no row, and a key with no row is dropped. Both key shapes a stale cart
+     could hold: the slug alone, and slug|colour|size. */
+  const stale = '{"tee-chest-logo":1,"tee-chest-logo|Black|M":2,"guard-tee||M":1}';
+  const page = runCart(stale, await liveKeys());
+  eq(page.stored(), { "guard-tee||M": 1 }, "only the line that still exists is kept");
+  eq(page.rows.map((r) => r.hidden), [false, true], "the surviving line shows");
+  const only = runCart('{"tee-chest-logo|Black|M":2}', await liveKeys());
+  eq(only.stored(), {}, "nothing left");
+  eq([only.found["[data-order-empty]"].hidden, only.found["[data-order-live]"].hidden], [false, true], "empty state, no throw");
 });
 
 await check("A NO-COLOUR SIZE PICKED ON THE PRODUCT PAGE REACHES THE ORDER RECORD", async () => {
