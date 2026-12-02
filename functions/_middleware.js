@@ -108,6 +108,27 @@ export async function onRequest(context) {
     });
   }
 
+  /* tee-chest-logo was removed from the catalogue. Its page no longer exists, so
+     the old link, bookmark or WhatsApp share lands on the t-shirts listing, the
+     nearest page that is true. Same shape as the two above, but a 302: a browser
+     keeps a 301 with no expiry, and this product may return. */
+  const isRemovedTee =
+    (request.method === "GET" || request.method === "HEAD") &&
+    (url.pathname === "/products/tee-chest-logo" || url.pathname === "/products/tee-chest-logo/");
+
+  if (isRemovedTee) {
+    const target = new URL(CANONICAL_ORIGIN);
+    target.pathname = "/t-shirts";
+    target.search = url.search;
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: target.toString(),
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   const redirect =
     url.hostname === PRODUCTION_PAGES_HOST &&
     (request.method === "GET" || request.method === "HEAD") &&
