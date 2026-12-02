@@ -3293,18 +3293,18 @@ await check("A NO-COLOUR SIZE PICKED ON THE PRODUCT PAGE REACHES THE ORDER RECOR
   eq((await record()).items, [{ slug: "sized-tee", qty: 1, size: "L", name: "Sized tee", unitPrice: 900 }], "the record carries the size");
 });
 
-/* ================= the two white tees that offer White and Black =================
-   tee-white-line-art-face and tee-white-yellow-hands, read from THE SHIPPED CATALOGUE
+/* ================= the three white tees that offer White and Black =================
+   tee-white-line-art-face, tee-white-yellow-hands and tee-white-woman-with-drink, read from THE SHIPPED CATALOGUE
    (stock 20 each, as shipped), so a change to their colours or sizes in products.json
    that the order path does not accept fails here. Nothing in functions/ was edited for
    this: these cases prove the existing code does the job. */
 
-const WHITE_TEES = ["tee-white-line-art-face", "tee-white-yellow-hands"].map((slug) => {
+const WHITE_TEES = ["tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-woman-with-drink"].map((slug) => {
   const p = SHIPPED.find((x) => x.slug === slug);
   if (!p) throw new Error(`products.json has no ${slug}`);
   return p;
 });
-const NO_COLOUR_TEES = ["tee-white-three-cats", "tee-white-woman-with-drink"].map((slug) => SHIPPED.find((x) => x.slug === slug));
+const NO_COLOUR_TEES = ["tee-white-three-cats"].map((slug) => SHIPPED.find((x) => x.slug === slug));
 
 await check("W1. the shipped colours are exactly White then Black, both on, and stock is one figure with no per-colour split", async () => {
   for (const p of WHITE_TEES) {
@@ -3340,7 +3340,7 @@ await check("W3. a colour the tee does not list is refused; no colour is refused
   }
 });
 
-await check("W4. the two tees with no colour list still refuse a colour and still take a plain sized order", async () => {
+await check("W4. the white tee with no colour list still refuses a colour and still takes a plain sized order", async () => {
   for (const p of NO_COLOUR_TEES) {
     resetAll();
     eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black", size: "Regular M" }]))).status, 400, `${p.slug} refuses Black`);
