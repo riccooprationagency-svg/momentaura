@@ -255,6 +255,16 @@
         "alt": "Render of the back of a black t-shirt printed with a green bird and the words Trust no one",
         "width": 800,
         "height": 1067
+      },
+      {
+        "src": "/img/tee-trust-no-one-2-800.5965ab46.webp",
+        "alt": "Render of a man from behind in a black t-shirt printed with a green bird and the words Trust no one, black trousers, white sneakers, brown studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
@@ -325,6 +335,16 @@
         "alt": "Render of the back of a black t-shirt printed with the words Kwani mi hudo in yellow",
         "width": 800,
         "height": 1067
+      },
+      {
+        "src": "/img/tee-kwani-mi-hudo-2-800.3bc3137e.webp",
+        "alt": "Render of a man from behind in a black t-shirt printed with the words Kwani mi hudo, hudo in yellow and black lettering, black trousers, white sneakers, brown studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
@@ -479,6 +499,16 @@
         "alt": "Render of the back of a black t-shirt printed with the words Trust God's plan in tan lettering",
         "width": 800,
         "height": 1067
+      },
+      {
+        "src": "/img/tee-trust-gods-plan-2-800.f62567b5.webp",
+        "alt": "Render of a man from behind in a black t-shirt printed with the words Trust God's plan in tan lettering with a small crown, black trousers, white sneakers, light grey studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
