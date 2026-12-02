@@ -68,13 +68,14 @@
     "sizes": []
   },
   {
-    "slug": "tee-chest-logo",
-    "name": "T-shirt, MOMENTAURA chest logo",
+    "slug": "tee-do-i-look-like-i-care",
+    "name": "The Unbothered: Graphic Tee",
+    "description": "Black t-shirt, \"Do I look like I care?\" back print",
     "category": "t-shirts",
     "audience": [
       "gift"
     ],
-    "price": 1200,
+    "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
@@ -85,20 +86,20 @@
     "stockCountedAt": "2026-11-17T19:42:00+03:00",
     "photos": [
       {
-        "src": "/img/tee-chest-logo-1-800.57273b6c.webp",
-        "alt": "Render of the front of a black t-shirt with a MOMENTAURA chest print on a white backdrop",
+        "src": "/img/tee-do-i-look-like-i-care-1-800.e31a8167.webp",
+        "alt": "Render of a man from behind in a black tee with a yellow cat and the words Do I look like I care on the back",
         "width": 800,
         "height": 1067
       },
       {
-        "src": "/img/tee-chest-logo-2-800.05aa073f.webp",
-        "alt": "Render of the back of a plain black t-shirt on a white backdrop",
+        "src": "/img/tee-do-i-look-like-i-care-2-800.b85df4e5.webp",
+        "alt": "Render of the back of a black t-shirt printed with a yellow cat and the words Do I look like I care",
         "width": 800,
         "height": 1067
       },
       {
-        "src": "/img/tee-chest-logo-3-800.ce053ac0.webp",
-        "alt": "Render of a man in a black t-shirt with a MOMENTAURA chest print, hands in pockets, concrete wall backdrop",
+        "src": "/img/tee-do-i-look-like-i-care-3-800.223d5075.webp",
+        "alt": "Render of a man from behind, cropped at the waist, in a black t-shirt printed with a yellow cat and the words Do I look like I care, concrete wall backdrop",
         "width": 800,
         "height": 1067
       }
@@ -150,14 +151,14 @@
     ]
   },
   {
-    "slug": "tee-do-i-look-like-i-care",
-    "name": "The Unbothered: Graphic Tee",
-    "description": "Black t-shirt, \"Do I look like I care?\" back print",
+    "slug": "tee-trust-gods-plan",
+    "name": "The Covenant: Graphic Tee",
+    "description": "Black t-shirt, \"Trust God's plan\" back print",
     "category": "t-shirts",
     "audience": [
       "gift"
     ],
-    "price": 1440,
+    "price": 1530,
     "material": "Cotton",
     "fabricWeight": null,
     "fit": null,
@@ -168,22 +169,20 @@
     "stockCountedAt": "2026-11-17T19:42:00+03:00",
     "photos": [
       {
-        "src": "/img/tee-do-i-look-like-i-care-1-800.e31a8167.webp",
-        "alt": "Render of a man from behind in a black tee with a yellow cat and the words Do I look like I care on the back",
+        "src": "/img/tee-trust-gods-plan-1-800.4e1700db.webp",
+        "alt": "Render of the back of a black t-shirt printed with the words Trust God's plan in tan lettering",
         "width": 800,
         "height": 1067
       },
       {
-        "src": "/img/tee-do-i-look-like-i-care-2-800.b85df4e5.webp",
-        "alt": "Render of the back of a black t-shirt printed with a yellow cat and the words Do I look like I care",
+        "src": "/img/tee-trust-gods-plan-2-800.f62567b5.webp",
+        "alt": "Render of a man from behind in a black t-shirt printed with the words Trust God's plan in tan lettering with a small crown, black trousers, white sneakers, light grey studio backdrop.",
         "width": 800,
-        "height": 1067
-      },
-      {
-        "src": "/img/tee-do-i-look-like-i-care-3-800.223d5075.webp",
-        "alt": "Render of a man from behind, cropped at the waist, in a black t-shirt printed with a yellow cat and the words Do I look like I care, concrete wall backdrop",
-        "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
@@ -428,87 +427,6 @@
         "alt": "Render of the front and back of a man in a black t-shirt, the back printed with a lion in sunglasses and a gold chain, grey studio backdrop",
         "width": 800,
         "height": 1067
-      }
-    ],
-    "photoKind": "render",
-    "sizes": [
-      {
-        "label": "S",
-        "chestCm": null,
-        "lengthCm": null
-      },
-      {
-        "label": "M",
-        "chestCm": null,
-        "lengthCm": null
-      },
-      {
-        "label": "L",
-        "chestCm": null,
-        "lengthCm": null
-      },
-      {
-        "label": "XL",
-        "chestCm": null,
-        "lengthCm": null
-      }
-    ],
-    "colours": [
-      {
-        "label": "Black",
-        "available": true
-      },
-      {
-        "label": "White",
-        "available": true
-      },
-      {
-        "label": "Blue",
-        "available": true
-      },
-      {
-        "label": "Red",
-        "available": true
-      },
-      {
-        "label": "Grey",
-        "available": true
-      }
-    ]
-  },
-  {
-    "slug": "tee-trust-gods-plan",
-    "name": "The Covenant: Graphic Tee",
-    "description": "Black t-shirt, \"Trust God's plan\" back print",
-    "category": "t-shirts",
-    "audience": [
-      "gift"
-    ],
-    "price": 1530,
-    "material": "Cotton",
-    "fabricWeight": null,
-    "fit": null,
-    "printMethod": null,
-    "leadTimeDays": null,
-    "dispatch": "Nairobi",
-    "stock": 20,
-    "stockCountedAt": "2026-11-17T19:42:00+03:00",
-    "photos": [
-      {
-        "src": "/img/tee-trust-gods-plan-1-800.4e1700db.webp",
-        "alt": "Render of the back of a black t-shirt printed with the words Trust God's plan in tan lettering",
-        "width": 800,
-        "height": 1067
-      },
-      {
-        "src": "/img/tee-trust-gods-plan-2-800.f62567b5.webp",
-        "alt": "Render of a man from behind in a black t-shirt printed with the words Trust God's plan in tan lettering with a small crown, black trousers, white sneakers, light grey studio backdrop.",
-        "width": 800,
-        "height": 1067,
-        "widths": [
-          400,
-          800
-        ]
       }
     ],
     "photoKind": "render",

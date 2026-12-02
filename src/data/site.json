@@ -26,6 +26,18 @@
       }
     ]
   },
+  "christmasBanner": {
+    "src": "/img/christmas-banner-800.654d1028.webp",
+    "width": 800,
+    "height": 400,
+    "alt": "Render of a woman in a red and black buffalo-check pajama set with white snowflakes, holding out a kraft-paper gift tied with cream twine, dark brown studio backdrop.",
+    "kind": "render",
+    "slug": "pajamas-red-buffalo-check",
+    "widths": [
+      800,
+      1200
+    ]
+  },
   "owner": {
     "name": null,
     "photo": null,

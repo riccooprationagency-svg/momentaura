@@ -1,0 +1,163 @@
+---
+// The homepage Christmas banner: one bordered box, one picture, four lines of real
+// HTML. It sits directly below the hero and directly above ChristmasStrip, outside
+// .first, so the hero keeps the remainder of the viewport.
+//
+// It does not use Gallery.astro. Gallery's contract is a 3:4 photograph from a
+// product's photos array, or the hero's trimmed group render through `image`. This
+// is a 2:1 render with its own widths (800 and 1200) and its own key, and bending
+// either of Gallery's branches to fit it would put a second meaning into a file
+// whose whole job is to hold one rule about images.
+//
+// Everything printed comes from src/lib/banner.ts: the picture, the link, and the
+// lowest pajama price, which is read from the catalogue and never typed. Whether it
+// renders at all is bannerVisible() in christmas-state.js, so there is no date
+// logic here. With nothing to show it renders nothing: no wrapper, no spacing.
+//
+// Layout. The picture's backdrop is not one flat colour and is not --packing-dark,
+// so a full-bleed picture would show a rectangle no token can match. The picture
+// sits inside a 1px --border box and the box's edge is the only edge. From 900px
+// the picture fills the box and the copy is real text over its empty left side;
+// below that the picture is on top and the copy sits under it on the page's own
+// canvas, inside the same border. The subject is on the right of the frame, so the
+// copy is held to the left half and nothing here ever crops the picture.
+//
+// The text is --fg and --fg-muted only. The accent is not used: nothing on this
+// banner is a checkable fact. The picture is lazy and never high priority: it is
+// below the hero, which is the LCP.
+//
+// No script, no motion, no icon, no ornament. The pill is a ghost pill, the one
+// button, and its wording differs from the strip's on purpose.
+import { banner } from "../lib/banner";
+
+// How wide the picture renders, so the browser can choose a file before layout.
+// The box is the content width: .wrap is 1240px including its gutters, so the
+// content stops growing at 1176px; above 640px the gutters are 2rem each, below it
+// 1.25rem. The 1px border is under the rounding. The conditions are the one place
+// var() cannot resolve, which V2b exempts, and 640px is a declared breakpoint.
+const SIZES = "(min-width: 1240px) 1176px, (min-width: 641px) calc(100vw - 4rem), calc(100vw - 2.5rem)";
+---
+
+{
+  banner && (
+    <section class="xbanner" data-system="dark" aria-labelledby="xbanner-title">
+      <div class="wrap">
+        <div class="xbanner__box">
+          <picture class="xbanner__picture">
+            <source type="image/avif" srcset={banner.srcset("avif")} sizes={SIZES} />
+            <source type="image/webp" srcset={banner.srcset("webp")} sizes={SIZES} />
+            <img
+              class="xbanner__img"
+              src={banner.image.src}
+              alt={banner.image.alt}
+              width={banner.image.width}
+              height={banner.image.height}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="xbanner__copy">
+            <h2 class="xbanner__title" id="xbanner-title">Christmas pajamas</h2>
+            <p class="xbanner__line">
+              Pajama sets in three prints: red buffalo check, fair isle, and green Santas and cookies.
+            </p>
+            <p class="xbanner__fact">From {banner.from}</p>
+            <a class="xbanner__pill" href={banner.href}>See the red check set</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+<style>
+  /* Ground and ink together, as the other dark bands do. */
+  .xbanner {
+    background-color: var(--bg);
+    color: var(--fg);
+    padding-block: var(--s-40);
+  }
+
+  .xbanner__box {
+    display: grid;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    overflow: hidden;
+    background-color: var(--bg);
+  }
+
+  .xbanner__picture,
+  .xbanner__img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .xbanner__copy {
+    padding: var(--s-28) var(--s-20) var(--s-40);
+  }
+
+  .xbanner__title {
+    font-size: var(--t-heading);
+    line-height: var(--lh-display);
+    font-weight: var(--w-medium);
+    text-transform: uppercase;
+  }
+
+  .xbanner__line {
+    margin-block-start: var(--s-16);
+    max-width: var(--hero-measure);
+    font-size: var(--t-body-sm);
+    line-height: var(--lh-ui);
+    color: var(--fg-muted);
+  }
+
+  .xbanner__fact {
+    margin-block-start: var(--s-16);
+    font-family: var(--font-mono);
+    font-size: var(--t-docket);
+    line-height: var(--lh-docket);
+    letter-spacing: var(--tr-docket);
+  }
+
+  /* A ghost pill: transparent, 1px cream border. The hover changes the border
+     colour and nothing else. */
+  .xbanner__pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    margin-block-start: var(--s-20);
+    padding-inline: var(--s-28);
+    border: 1px solid var(--fg);
+    border-radius: var(--radius-button);
+    background-color: transparent;
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: var(--t-label);
+    font-weight: var(--w-medium);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: border-color var(--hero-dur) var(--ease);
+  }
+
+  .xbanner__pill:hover {
+    border-color: var(--fg-muted);
+  }
+
+  /* From 900px: the picture fills the box and the copy sits over its empty left
+     half. Both take the one grid cell. The copy stops at half the box, which is
+     left of the subject, who starts a little past 59% of the frame. */
+  @media (min-width: 900px) {
+    .xbanner__picture,
+    .xbanner__copy {
+      grid-area: 1 / 1;
+    }
+
+    .xbanner__copy {
+      align-self: center;
+      max-width: 50%;
+      padding: var(--s-28) var(--s-40);
+    }
+  }
+</style>

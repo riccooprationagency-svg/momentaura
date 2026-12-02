@@ -163,16 +163,16 @@ const parseOrigin = (location) => {
   }
 };
 
-const redirects = async (label, from, to, method = "GET") => {
+const redirects = async (label, from, to, method = "GET", status = 301) => {
   const res = await run(from, method);
   const location = res.headers.get("Location");
   check(
-    res.status === 301 &&
+    res.status === status &&
       location === to &&
       parseOrigin(location) === CANONICAL &&
       res.headers.get("X-Robots-Tag") === "noindex, nofollow",
     label,
-    `got ${res.status} ${location ?? ""} origin=${location ? parseOrigin(location) : "-"} robots=${res.headers.get("X-Robots-Tag")}`
+    `got ${res.status} (wanted ${status}) ${location ?? ""} origin=${location ? parseOrigin(location) : "-"} robots=${res.headers.get("X-Robots-Tag")}`
   );
 };
 
@@ -257,6 +257,22 @@ for (const path of ["/for/men", "/for/men/", "/for/women", "/for/women/"]) {
   await passes(`a POST to ${path} is never redirected into losing its body`,
     `${CANONICAL}${path}`, "POST");
 }
+/* /products/tee-chest-logo was removed from the catalogue and 302s to /t-shirts. A 302, not a 301: a browser caches a 301 with no expiry, and the
+   product may return. Every other redirect here stays 301. */
+for (const path of ["/products/tee-chest-logo", "/products/tee-chest-logo/"]) {
+  await redirects(`the canonical host 302s ${path} to /t-shirts`,
+    `${CANONICAL}${path}`, `${CANONICAL}/t-shirts`, "GET", 302);
+  await redirects(`${path} preserves query parameters`,
+    `${CANONICAL}${path}?ref=wa`, `${CANONICAL}/t-shirts?ref=wa`, "GET", 302);
+  await redirects(`the production pages host 302s ${path} to the canonical /t-shirts`,
+    `${prod}${path}`, `${CANONICAL}/t-shirts`, "GET", 302);
+  await redirects(`a HEAD on ${path} redirects the same way`,
+    `${CANONICAL}${path}`, `${CANONICAL}/t-shirts`, "HEAD", 302);
+  await passes(`a POST to ${path} is never redirected into losing its body`,
+    `${CANONICAL}${path}`, "POST");
+}
+await passes("a product that still exists is served, not redirected", `${CANONICAL}/products/crew-tee`);
+
 await passes("/for/gift itself is served, not redirected", `${CANONICAL}/for/gift`);
 
 await passes("THE M-PESA CALLBACK ON THE pages.dev HOST IS NEVER REDIRECTED",
