@@ -1,6 +1,6 @@
 import data from "../data/christmas.json";
 import { buildDay } from "./campaign";
-import { checkChristmas, christmasState as stateOf, pajamasInStock as anyInStock } from "./christmas-state.js";
+import { bannerVisible as visibleOn, checkChristmas, christmasState as stateOf, pajamasInStock as anyInStock } from "./christmas-state.js";
 import { products } from "./products";
 
 /* The Christmas order strip's two dates, read once at build and checked before
@@ -41,3 +41,7 @@ export const pajamasInStock: boolean = anyInStock(products);
 
 /** The strip's state today, in Nairobi, from the data file and the stock at build. */
 export const christmasState = (today: string = buildDay()) => stateOf(christmas, today, pajamasInStock);
+
+/** Whether the homepage banner renders today, from the dates and the banner
+ *  product's stock at build. The rule is in christmas-state.js. */
+export const bannerVisible = (stock: number | null | undefined, today: string = buildDay()): boolean => visibleOn(christmas, today, stock);

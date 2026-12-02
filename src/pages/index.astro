@@ -17,6 +17,7 @@
 import Base from "../layouts/Base.astro";
 import DispatchRule from "../components/DispatchRule.astro";
 import CampaignStrip from "../components/CampaignStrip.astro";
+import ChristmasBanner from "../components/ChristmasBanner.astro";
 import ChristmasStrip from "../components/ChristmasStrip.astro";
 import CategoryTile from "../components/CategoryTile.astro";
 import ProductReveal from "../components/ProductReveal.astro";
@@ -113,7 +114,9 @@ const cta = stripLive
   </div>
 
   <!-- Outside .first, so the hero keeps the remainder of the viewport and the
-       strip sits below it rather than taking height from it. -->
+       banner and strip sit below it rather than taking height from it. The banner
+       renders only while bannerVisible() says so; it is not the group hero. -->
+  <ChristmasBanner />
   <ChristmasStrip />
 
   <div class="band" data-system="dark">
