@@ -17,6 +17,7 @@
 import Base from "../layouts/Base.astro";
 import DispatchRule from "../components/DispatchRule.astro";
 import CampaignStrip from "../components/CampaignStrip.astro";
+import ChristmasStrip from "../components/ChristmasStrip.astro";
 import CategoryTile from "../components/CategoryTile.astro";
 import ProductReveal from "../components/ProductReveal.astro";
 import Gallery from "../components/Gallery.astro";
@@ -110,6 +111,10 @@ const cta = stripLive
     </div>
   </section>
   </div>
+
+  <!-- Outside .first, so the hero keeps the remainder of the viewport and the
+       strip sits below it rather than taking height from it. -->
+  <ChristmasStrip />
 
   <div class="band" data-system="dark">
     <div class="wrap">

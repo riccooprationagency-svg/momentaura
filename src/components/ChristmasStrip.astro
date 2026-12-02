@@ -1,0 +1,112 @@
+---
+// The Christmas order strip: a capacity notice in the sense CLAUDE.md means. A
+// real cut-off date and a real delivery date, in mono, the two dates in the
+// accent because a buyer can check them. Nothing else on it is coloured.
+//
+// Every date comes from src/data/christmas.json through src/lib/christmas, and
+// the weekday is computed from it. With null dates it renders nothing at all: no
+// wrapper, no spacing. Delivery wording is limited to what /delivery already says
+// about Nairobi; nothing here speaks for any other county.
+//
+// After lastOrderOn the strip reads closed, in muted mono with no fill. The Seal
+// stamp is the docket Stock row's alone, one per page, in a detail view only, so
+// it is not spent here. CLAUDE.md's capacity-notice line says the component turns
+// Seal; the stamp rule is the narrower one and wins.
+//
+// The ghost pill is the one button. No script, no motion, no icon, no image.
+import { christmas, christmasState, weekdayDate } from "../lib/christmas";
+
+const state = christmasState();
+---
+
+{
+  state !== "none" && (
+    <div class="xmas" data-system="dark">
+      <div class="wrap xmas__inner">
+        {state === "open" ? (
+          <>
+            <p class="xmas__label">Christmas orders</p>
+            <p class="xmas__line">
+              Order by <span class="docket__value--fact">{weekdayDate(christmas.lastOrderOn!)}</span>.
+            </p>
+            <p class="xmas__line">
+              Delivered in Nairobi by <span class="docket__value--fact">{weekdayDate(christmas.deliveredBy!)}</span>.
+            </p>
+            <a class="xmas__pill" href="/pajamas">See the pajamas</a>
+          </>
+        ) : (
+          <p class="xmas__label xmas__label--closed">Christmas orders closed</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+<style>
+  /* Ground and ink together, as the other dark bands do. Same canvas as the hero
+     above it, so the strip adds a row and not a step. */
+  .xmas {
+    background-color: var(--bg);
+    color: var(--fg);
+    border-block-end: 1px dashed var(--border);
+  }
+
+  .xmas__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--s-20);
+    padding-block: var(--s-8);
+    font-family: var(--font-mono);
+    font-size: var(--t-docket);
+    line-height: var(--lh-docket);
+    letter-spacing: var(--tr-docket);
+  }
+
+  .xmas__label,
+  .xmas__line {
+    min-height: var(--tap-target);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-8);
+  }
+
+  .xmas__label {
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .xmas__label--closed {
+    flex: 1;
+  }
+
+  /* A ghost pill: transparent, 1px cream border. The hover changes the border
+     colour and nothing else. */
+  .xmas__pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    padding-inline: var(--s-28);
+    border: 1px solid var(--fg);
+    border-radius: var(--radius-button);
+    background-color: transparent;
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: var(--t-label);
+    font-weight: var(--w-medium);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: border-color var(--hero-dur) var(--ease);
+  }
+
+  .xmas__pill:hover {
+    border-color: var(--fg-muted);
+  }
+
+  @media (min-width: 640px) {
+    .xmas__pill {
+      margin-inline-start: auto;
+    }
+  }
+</style>
