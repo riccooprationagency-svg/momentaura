@@ -603,6 +603,26 @@
         "alt": "Studio render of a woman in the white t-shirt with the cat print and brown wide-leg trousers, standing against a beige wall",
         "width": 800,
         "height": 1067
+      },
+      {
+        "src": "/img/tee-white-three-cats-3-800.d3d77547.webp",
+        "alt": "Render of a woman in a white t-shirt printed with three stacked cartoon cats and the words Wow and Hi, black joggers and white sneakers, brown studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tee-white-three-cats-4-800.6a9f646b.webp",
+        "alt": "Render of a woman seen from the side in a white t-shirt printed with three stacked cartoon cats, black joggers and white sneakers, brown studio backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
