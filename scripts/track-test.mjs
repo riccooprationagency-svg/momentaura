@@ -595,8 +595,8 @@ await check("P7. a deposit PLAN with nothing left owing (a KSh 1 order) reads as
 await check("AN ORDER FOR A WHITE TEE IN BLACK AND ONE IN WHITE IS FOUND, EACH WITH ITS COLOUR AND SIZE", async () => {
   await store({
     items: [
-      { slug: "tee-white-line-art-face", qty: 1, colour: "Black", size: "M", name: "The Femme Aura: Graphic Tee", unitPrice: 1500 },
-      { slug: "tee-white-yellow-hands", qty: 2, colour: "White", size: "L", name: "The Bold Grip: Graphic Tee", unitPrice: 1500 },
+      { slug: "tee-white-line-art-face", qty: 1, colour: "Black", size: "Regular M", name: "The Femme Aura: Graphic Tee", unitPrice: 1500 },
+      { slug: "tee-white-yellow-hands", qty: 2, colour: "White", size: "Oversized L", name: "The Bold Grip: Graphic Tee", unitPrice: 1500 },
     ],
     status: "paid",
     settledAt: Date.UTC(2026, 11, 2),
@@ -608,9 +608,29 @@ await check("AN ORDER FOR A WHITE TEE IN BLACK AND ONE IN WHITE IS FOUND, EACH W
   eq(res.status, 200, "found");
   const body = await res.json();
   eq(body.items, [
-    { slug: "tee-white-line-art-face", qty: 1, colour: "Black", size: "M" },
-    { slug: "tee-white-yellow-hands", qty: 2, colour: "White", size: "L" },
+    { slug: "tee-white-line-art-face", qty: 1, colour: "Black", size: "Regular M" },
+    { slug: "tee-white-yellow-hands", qty: 2, colour: "White", size: "Oversized L" },
   ], "the lines as recorded");
+});
+
+await check("A LINE WITH EACH FIT IS FOUND WITH ITS FULL SIZE LABEL", async () => {
+  await store({
+    items: [
+      { slug: "tee-trust-no-one", qty: 1, colour: "Black", size: "Regular M", name: "Tee", unitPrice: 1440 },
+      { slug: "tee-trust-no-one", qty: 1, colour: "Black", size: "Oversized M", name: "Tee", unitPrice: 1440 },
+    ],
+    status: "paid",
+    settledAt: Date.UTC(2026, 11, 2),
+    subtotal: 2880,
+    delivery: { county: "nairobi-cbd", label: "Nairobi CBD", area: "Kilimani", landmark: "Blue gate", fee: 0 },
+    amount: 2880,
+  });
+  const res = await ask(GOOD);
+  eq(res.status, 200, "found");
+  eq((await res.json()).items, [
+    { slug: "tee-trust-no-one", qty: 1, colour: "Black", size: "Regular M" },
+    { slug: "tee-trust-no-one", qty: 1, colour: "Black", size: "Oversized M" },
+  ], "each line with its fit and size");
 });
 
 console.log("");

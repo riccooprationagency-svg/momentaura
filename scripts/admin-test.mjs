@@ -1504,12 +1504,27 @@ const ONE_TEE = [{ slug: "crew-tee", qty: 3, name: "Crew tee", unitPrice: 670 }]
       await settleOrder({
         ref: `MA-${slug === "tee-white-yellow-hands" ? "YH" : "LA"}${colour === "Black" ? "BK" : "WH"}-0040`,
         receipt: "RGX4A5B6C7",
-        items: [{ slug, qty: 1, colour, size: "M", name: tee.name, unitPrice: tee.price }],
+        items: [{ slug, qty: 1, colour, size: "Regular M", name: tee.name, unitPrice: tee.price }],
       });
-      contains(telegramCalls[0].body.text, `1x ${tee.name} (${colour}, M)`, `${slug}: colour and size on the line`);
+      contains(telegramCalls[0].body.text, `1x ${tee.name} (${colour}, Regular M)`, `${slug}: colour and size on the line`);
       eq(telegramCalls[1].body.photo, `https://momentaurastores.co.ke${wanted}`, `${slug} ${colour}: the right picture`);
     }
   }
+}
+
+/* 41. The alert carries the full size label for each fit, so the fit is visible with no code change */
+{
+  telegramCalls = [];
+  await settleOrder({
+    ref: "MA-FIT0-0041",
+    receipt: "RGX5A6B7C8",
+    items: [
+      { slug: "tee-white-line-art-face", qty: 1, colour: "White", size: "Regular XL", name: "The Femme Aura: Graphic Tee", unitPrice: 1440 },
+      { slug: "tee-white-line-art-face", qty: 1, colour: "White", size: "Oversized XL", name: "The Femme Aura: Graphic Tee", unitPrice: 1440 },
+    ],
+  });
+  contains(telegramCalls[0].body.text, "1x The Femme Aura: Graphic Tee (White, Regular XL)", "the Regular line");
+  contains(telegramCalls[0].body.text, "1x The Femme Aura: Graphic Tee (White, Oversized XL)", "the Oversized line");
 }
 
 /* Restore fetch */
