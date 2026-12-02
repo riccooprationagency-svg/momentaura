@@ -811,6 +811,18 @@
             ]
           }
         ]
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
       }
     ]
   },
@@ -937,6 +949,28 @@
         "chestCm": null,
         "lengthCm": null,
         "available": false
+      }
+    ],
+    "colours": [
+      {
+        "label": "White",
+        "available": true
+      },
+      {
+        "label": "Black",
+        "available": true
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
       }
     ]
   },
@@ -1085,6 +1119,18 @@
             ]
           }
         ]
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
       }
     ]
   },
@@ -1223,6 +1269,18 @@
             ]
           }
         ]
+      },
+      {
+        "label": "Blue",
+        "available": true
+      },
+      {
+        "label": "Red",
+        "available": true
+      },
+      {
+        "label": "Grey",
+        "available": true
       }
     ]
   },

@@ -103,21 +103,26 @@ const colours = colourOptions(product);
 const sizesOn = sizeOptions(product);
 const coloured = hasColours(product);
 // The colour selected when the page opens. When any colour has photographs of its
-// own, every colour gets a gallery (a colour without any shows the product's), and
-// the buyer's choice swaps which one is showing. When none does, there is one
-// gallery and nothing to swap.
+// own, each such colour gets a gallery, and every colour without any shares one
+// gallery of the product's pictures, so no <img> is written twice. The buyer's
+// choice swaps the [data-colour-gallery] wrappers; CSS hides the shared gallery
+// while a visible wrapper stands before it. A colour without pictures has a wrapper
+// holding only the line that names the colour shown. When no colour has pictures of
+// its own, there is one gallery and nothing to swap.
 const firstColour = colours[0]?.label ?? "";
 const swapping = colours.some((c) => (c.photos?.length ?? 0) > 0);
-// Which colour the pictures show, said once under the Colour radios. The first colour
-// in the array is the one the pictures show. Only a coloured product that has
-// pictures, and only while no colour has pictures of its own: once one does, the
-// gallery swaps and the line would be wrong. Prose, so Archivo, via .detail__shown in
-// the muted-prose rule. It names a colour and nothing else; CLAUDE.md records that
-// it is not the render caption removed on 19 November.
+// Which colour the pictures show. The first colour in the array is the one the
+// product's pictures show. While no colour has pictures of its own the line is said
+// once under the Colour radios (shownColour). Once one does, the gallery swaps, so
+// the line moves into the wrapper of each colour without pictures (pictureColour).
+// Prose, so Archivo, via .detail__shown in the muted-prose rule. It names a colour
+// and nothing else; CLAUDE.md records that it is not the render caption removed on
+// 19 November.
 const shownColour =
   coloured && product.photos.length > 0 && !(product.colours ?? []).some((c) => (c.photos?.length ?? 0) > 0)
     ? (product.colours ?? [])[0].label
     : null;
+const pictureColour = product.colours?.[0]?.label;
 const shownVerb = product.photoKind === "photograph" ? "Photographed" : "Shown";
 // In stock but nothing the buyer can choose (every colour or every size switched
 // off): ordering is disabled, with the reason in a line.
@@ -166,15 +171,25 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
       <div class="detail__object">
         {
           swapping ? (
-            colours.map((c) => (
-              <div data-colour-gallery={c.label} hidden={c.label !== firstColour}>
-                <Gallery
-                  product={{ ...product, slug: `${product.slug}-${c.label.toLowerCase()}`, photos: c.photos ?? product.photos }}
-                  detail
-                  deferred={c.label !== firstColour}
-                />
+            <>
+              {colours.filter((c) => c.photos?.length).map((c) => (
+                <div data-colour-gallery={c.label} hidden={c.label !== firstColour}>
+                  <Gallery
+                    product={{ ...product, slug: `${product.slug}-${c.label.toLowerCase()}`, photos: c.photos! }}
+                    detail
+                    deferred={c.label !== firstColour}
+                  />
+                </div>
+              ))}
+              <div class="detail__shared">
+                <Gallery product={product} detail />
               </div>
-            ))
+              {colours.filter((c) => !c.photos?.length).map((c) => (
+                <div data-colour-gallery={c.label} hidden={c.label !== firstColour}>
+                  <p class="detail__shown">{shownVerb} in {pictureColour}.</p>
+                </div>
+              ))}
+            </>
           ) : (
             <Gallery product={product} detail />
           )
@@ -480,6 +495,14 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
     display: inline-flex;
     align-items: center;
     min-height: var(--tap-target);
+  }
+
+  .detail__object .detail__shown {
+    margin-block-start: var(--s-12);
+  }
+
+  [data-colour-gallery]:not([hidden]) ~ .detail__shared {
+    display: none;
   }
 
   .detail__hair {

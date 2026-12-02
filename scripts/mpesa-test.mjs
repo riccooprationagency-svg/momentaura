@@ -130,7 +130,7 @@ globalThis.__catalogue.push({ ...TEST_TEE, stock: 5, stockCountedAt: "2026-11-17
 const TEST_ITEMS = ["test-item-a", "test-item-b", "test-item-c"].map((slug) => SHIPPED.find((p) => p.slug === slug));
 const OPEN_ITEMS = TEST_ITEMS.map((item) => ({ ...item, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" }));
 globalThis.__catalogue.push(...OPEN_ITEMS);
-/* The shipped white tees and the two with no colour list, for the W cases at the foot. */
+/* The nine shipped tees, for the W and X cases at the foot. */
 for (const slug of ["tee-do-i-look-like-i-care", "tee-trust-gods-plan", "tee-trust-no-one", "tee-kwani-mi-hudo", "tee-lion-back-print", "tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-three-cats", "tee-white-woman-with-drink"]) {
   globalThis.__catalogue.push({ ...SHIPPED.find((p) => p.slug === slug) });
 }
@@ -3293,30 +3293,32 @@ await check("A NO-COLOUR SIZE PICKED ON THE PRODUCT PAGE REACHES THE ORDER RECOR
   eq((await record()).items, [{ slug: "sized-tee", qty: 1, size: "L", name: "Sized tee", unitPrice: 900 }], "the record carries the size");
 });
 
-/* ================= the three white tees that offer White and Black =================
-   tee-white-line-art-face, tee-white-yellow-hands and tee-white-woman-with-drink, read from THE SHIPPED CATALOGUE
+/* ================= the four white tees, each offering five colours =================
+   tee-white-line-art-face, tee-white-yellow-hands, tee-white-woman-with-drink and tee-white-three-cats, read from THE SHIPPED CATALOGUE
    (stock 20 each, as shipped), so a change to their colours or sizes in products.json
    that the order path does not accept fails here. Nothing in functions/ was edited for
    this: these cases prove the existing code does the job. */
 
-const WHITE_TEES = ["tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-woman-with-drink"].map((slug) => {
+const WHITE_TEES = ["tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-woman-with-drink", "tee-white-three-cats"].map((slug) => {
   const p = SHIPPED.find((x) => x.slug === slug);
   if (!p) throw new Error(`products.json has no ${slug}`);
   return p;
 });
-const NO_COLOUR_TEES = ["tee-white-three-cats"].map((slug) => SHIPPED.find((x) => x.slug === slug));
+const FIVE = ["White", "Black", "Blue", "Red", "Grey"];
+/* How many pictures of its own each tee's Black has. No other colour has any. */
+const BLACK_PICTURES = { "tee-white-line-art-face": 4, "tee-white-yellow-hands": 1, "tee-white-woman-with-drink": 1, "tee-white-three-cats": 0 };
 
-await check("W1. the shipped colours are exactly White then Black, both on, and stock is one figure with no per-colour split", async () => {
+await check("W1. the shipped colours are exactly White, Black, Blue, Red and Grey, all on, only Black ever has pictures, and stock is one figure with no per-colour split", async () => {
   for (const p of WHITE_TEES) {
-    eq(p.colours, [{ label: "White", available: true }, { label: "Black", available: true, photos: p.colours[1].photos }], `${p.slug} colours`);
+    eq(p.colours.map((c) => [c.label, c.available, c.photos?.length ?? 0]), FIVE.map((label) => [label, true, label === "Black" ? BLACK_PICTURES[p.slug] : 0]), `${p.slug} colours`);
     eq(p.stock, 20, `${p.slug} stock is one figure`);
     eq(JSON.stringify(p).includes("stockByColour"), false, "no per-colour stock field");
   }
 });
 
-await check("W2. each white tee is orderable in White and in Black, priced by the catalogue, with the colour on the record", async () => {
+await check("W2. each white tee is orderable in all five colours, priced by the catalogue, with the colour on the record", async () => {
   for (const p of WHITE_TEES) {
-    for (const colour of ["White", "Black"]) {
+    for (const colour of FIVE) {
       resetAll();
       const res = await push(CT([{ slug: p.slug, qty: 1, colour, size: "Regular M" }]));
       eq(res.status, 200, `${p.slug} ${colour}: ${await res.clone().text()}`);
@@ -3329,7 +3331,7 @@ await check("W2. each white tee is orderable in White and in Black, priced by th
 await check("W3. a colour the tee does not list is refused; no colour is refused with \"Choose a colour\"; a stale slug-only or size-only line is refused", async () => {
   for (const p of WHITE_TEES) {
     resetAll();
-    for (const colour of ["Red", "Blue", "Grey", "Pink", ""]) {
+    for (const colour of ["Pink", ""]) {
       eq((await push(CT([{ slug: p.slug, qty: 1, colour, size: "Regular M" }]))).status, 400, `${p.slug} colour ${JSON.stringify(colour)}`);
     }
     const none = await push(CT([{ slug: p.slug, qty: 1, size: "Regular M" }]));
@@ -3340,12 +3342,16 @@ await check("W3. a colour the tee does not list is refused; no colour is refused
   }
 });
 
-await check("W4. the white tee with no colour list still refuses a colour and still takes a plain sized order", async () => {
-  for (const p of NO_COLOUR_TEES) {
-    resetAll();
-    eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black", size: "Regular M" }]))).status, 400, `${p.slug} refuses Black`);
-    eq((await push(CT([{ slug: p.slug, qty: 1, size: "Regular M" }]))).status, 200, `${p.slug} takes a sized order`);
-  }
+/* Every tee has colours, so the colourless case runs on test-item-c: shipped with
+   no colour list and no sizes, and given stock above for the TI cases. */
+await check("W4. a product with no colour list still refuses a colour and still takes a plain order", async () => {
+  const p = OPEN_ITEMS.find((x) => x.slug === "test-item-c");
+  eq([p.colours, p.sizes?.length ?? 0], [undefined, 0], `${p.slug} ships with no colour and no size`);
+  eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black" }]))).status, 400, `${p.slug} refuses Black`);
+  eq(pushes.length, 0, "nothing pushed");
+  resetAll();
+  eq((await push(CT([{ slug: p.slug, qty: 1 }]))).status, 200, `${p.slug} takes a plain order`);
+  eq((await record()).items, [{ slug: p.slug, qty: 1, name: p.name, unitPrice: p.price }], "the line on the record, with no colour key");
 });
 
 await check("W5. /order and /order-received: a stale slug-only cart line is dropped without throwing, and the confirmation still has a row for each colour", async () => {
