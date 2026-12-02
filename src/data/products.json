@@ -1213,8 +1213,8 @@
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
-    "stock": 1,
-    "stockCountedAt": "2026-12-02T18:55:58+03:00",
+    "stock": 0,
+    "stockCountedAt": null,
     "description": "A test product for checking checkout. It is not a garment for sale and ships nothing.",
     "photos": [],
     "sizes": [
