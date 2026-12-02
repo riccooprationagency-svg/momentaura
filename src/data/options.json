@@ -6,6 +6,14 @@
     "M": "Medium (M)",
     "L": "Large (L)",
     "XL": "Extra Large (XL)",
-    "XXL": "Double Extra Large (XXL)"
+    "XXL": "Double Extra Large (XXL)",
+    "Regular S": "Regular fit, Small (S)",
+    "Regular M": "Regular fit, Medium (M)",
+    "Regular L": "Regular fit, Large (L)",
+    "Regular XL": "Regular fit, Extra Large (XL)",
+    "Oversized S": "Oversized fit, Small (S)",
+    "Oversized M": "Oversized fit, Medium (M)",
+    "Oversized L": "Oversized fit, Large (L)",
+    "Oversized XL": "Oversized fit, Extra Large (XL)"
   }
 }

@@ -78,7 +78,7 @@
     "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -107,24 +107,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [
@@ -161,7 +205,7 @@
     "price": 1530,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -188,24 +232,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [
@@ -242,7 +330,7 @@
     "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -269,24 +357,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [
@@ -322,7 +454,7 @@
     "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -349,24 +481,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [
@@ -403,7 +579,7 @@
     "price": 1530,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -432,24 +608,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [
@@ -485,7 +705,7 @@
     "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -502,24 +722,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ]
   },
@@ -533,7 +797,7 @@
     "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -584,24 +848,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ]
   },
@@ -615,7 +923,7 @@
     "price": 1440,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -636,24 +944,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [
@@ -719,7 +1071,7 @@
     "price": 1530,
     "material": "Cotton",
     "fabricWeight": null,
-    "fit": null,
+    "fit": "Regular or oversized, chosen with the size",
     "printMethod": null,
     "leadTimeDays": null,
     "dispatch": "Nairobi",
@@ -760,24 +1112,68 @@
     "photoKind": "render",
     "sizes": [
       {
-        "label": "S",
+        "label": "Regular S",
         "chestCm": null,
         "lengthCm": null
+      },
+      {
+        "label": "Regular M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Regular XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized S",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized M",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized L",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "Oversized XL",
+        "chestCm": null,
+        "lengthCm": null
+      },
+      {
+        "label": "S",
+        "chestCm": null,
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "M",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "L",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       },
       {
         "label": "XL",
         "chestCm": null,
-        "lengthCm": null
+        "lengthCm": null,
+        "available": false
       }
     ],
     "colours": [

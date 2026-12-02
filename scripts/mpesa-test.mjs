@@ -126,7 +126,7 @@ const TEST_TEE = SHIPPED.find((p) => p.slug === "test-tshirt");
 if (!TEST_TEE) throw new Error("products.json has no test-tshirt entry");
 globalThis.__catalogue.push({ ...TEST_TEE, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" });
 /* The shipped white tees and the two with no colour list, for the W cases at the foot. */
-for (const slug of ["tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-three-cats", "tee-white-woman-with-drink"]) {
+for (const slug of ["tee-do-i-look-like-i-care", "tee-trust-gods-plan", "tee-trust-no-one", "tee-kwani-mi-hudo", "tee-lion-back-print", "tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-three-cats", "tee-white-woman-with-drink"]) {
   globalThis.__catalogue.push({ ...SHIPPED.find((p) => p.slug === slug) });
 }
 
@@ -3313,10 +3313,10 @@ await check("W2. each white tee is orderable in White and in Black, priced by th
   for (const p of WHITE_TEES) {
     for (const colour of ["White", "Black"]) {
       resetAll();
-      const res = await push(CT([{ slug: p.slug, qty: 1, colour, size: "M" }]));
+      const res = await push(CT([{ slug: p.slug, qty: 1, colour, size: "Regular M" }]));
       eq(res.status, 200, `${p.slug} ${colour}: ${await res.clone().text()}`);
       eq(pushes[0].Amount, p.price, "the catalogue price");
-      eq((await record()).items, [{ slug: p.slug, qty: 1, colour, size: "M", name: p.name, unitPrice: p.price }], "the line on the record");
+      eq((await record()).items, [{ slug: p.slug, qty: 1, colour, size: "Regular M", name: p.name, unitPrice: p.price }], "the line on the record");
     }
   }
 });
@@ -3325,9 +3325,9 @@ await check("W3. a colour the tee does not list is refused; no colour is refused
   for (const p of WHITE_TEES) {
     resetAll();
     for (const colour of ["Red", "Blue", "Grey", "Pink", ""]) {
-      eq((await push(CT([{ slug: p.slug, qty: 1, colour, size: "M" }]))).status, 400, `${p.slug} colour ${JSON.stringify(colour)}`);
+      eq((await push(CT([{ slug: p.slug, qty: 1, colour, size: "Regular M" }]))).status, 400, `${p.slug} colour ${JSON.stringify(colour)}`);
     }
-    const none = await push(CT([{ slug: p.slug, qty: 1, size: "M" }]));
+    const none = await push(CT([{ slug: p.slug, qty: 1, size: "Regular M" }]));
     eq(none.status, 400, "no colour");
     has(await none.text(), `Choose a colour for the ${p.name}.`, "the existing message");
     eq((await push(CT([{ slug: p.slug, qty: 1 }]))).status, 400, "the slug alone, a stale cart line");
@@ -3338,8 +3338,8 @@ await check("W3. a colour the tee does not list is refused; no colour is refused
 await check("W4. the two tees with no colour list still refuse a colour and still take a plain sized order", async () => {
   for (const p of NO_COLOUR_TEES) {
     resetAll();
-    eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black", size: "M" }]))).status, 400, `${p.slug} refuses Black`);
-    eq((await push(CT([{ slug: p.slug, qty: 1, size: "M" }]))).status, 200, `${p.slug} takes a sized order`);
+    eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black", size: "Regular M" }]))).status, 400, `${p.slug} refuses Black`);
+    eq((await push(CT([{ slug: p.slug, qty: 1, size: "Regular M" }]))).status, 200, `${p.slug} takes a sized order`);
   }
 });
 
@@ -3350,13 +3350,108 @@ await check("W5. /order and /order-received: a stale slug-only cart line is drop
     const product = mod.products.find((p) => p.slug === slug);
     const live = mod.variantsOf(product).map((v) => v.key);
     eq(live.includes(slug), false, "the order page has no slug-only row");
-    eq(live.includes(`${slug}|Black|M`) && live.includes(`${slug}|White|M`), true, "rows for both colours");
+    eq(live.includes(`${slug}|Black|Regular M`) && live.includes(`${slug}|White|Regular M`), true, "rows for both colours");
     const history = mod.historicVariantsOf(product).map((v) => v.key);
-    eq(history.includes(`${slug}|Black|XL`) && history.includes(`${slug}|White|XL`), true, "the confirmation can draw every colour and size");
-    const page = runCart(JSON.stringify({ [slug]: 2, [`${slug}|Black|M`]: 1 }), live);
-    eq(page.stored(), { [`${slug}|Black|M`]: 1 }, "the stale line is gone and the Black line kept");
+    eq(history.includes(`${slug}|Black|Oversized XL`) && history.includes(`${slug}|White|Oversized XL`), true, "the confirmation can draw every colour and size");
+    const page = runCart(JSON.stringify({ [slug]: 2, [`${slug}|Black|Regular M`]: 1 }), live);
+    eq(page.stored(), { [`${slug}|Black|Regular M`]: 1 }, "the stale line is gone and the Black line kept");
     const only = runCart(JSON.stringify({ [slug]: 2 }), live);
     eq(only.stored(), {}, "a cart holding only the stale line ends empty");
+  }
+});
+
+/* ================= Regular and Oversized fit: the fit rides inside the size label =================
+   All nine shipped tees, as shipped. The server matches the label exactly against
+   products.json, so a fit needs no code on the order path; these cases prove it. */
+
+const NINE_TEES = ["tee-do-i-look-like-i-care", "tee-trust-gods-plan", "tee-trust-no-one", "tee-kwani-mi-hudo", "tee-lion-back-print",
+  "tee-white-woman-with-drink", "tee-white-three-cats", "tee-white-line-art-face", "tee-white-yellow-hands"].map((slug) => SHIPPED.find((p) => p.slug === slug));
+const FIT_LABELS = ["Regular S", "Regular M", "Regular L", "Regular XL", "Oversized S", "Oversized M", "Oversized L", "Oversized XL"];
+const colourOf = (p) => (p.colours ? p.colours.find((c) => c.available !== false).label : undefined);
+const lineOf = (p, size, qty = 1) => ({ slug: p.slug, qty, ...(colourOf(p) ? { colour: colourOf(p) } : {}), size });
+
+await check("X1. every tee lists the eight fit labels first and live, then S, M, L and XL withdrawn, with no measurement, price or stock touched", async () => {
+  for (const p of NINE_TEES) {
+    eq(p.sizes.map((s) => s.label), [...FIT_LABELS, "S", "M", "L", "XL"], `${p.slug} size order`);
+    eq(p.sizes.slice(0, 8).every((s) => s.available !== false && s.chestCm === null && s.lengthCm === null), true, "eight live, unmeasured");
+    eq(p.sizes.slice(8).every((s) => s.available === false), true, "the old four withdrawn, not deleted");
+    eq(p.stock, 20, "one figure of 20");
+  }
+});
+
+await check("X2. every fit label orders: Regular M and Oversized M of one tee and colour are two lines, both priced from the catalogue", async () => {
+  for (const p of NINE_TEES) {
+    for (const size of FIT_LABELS) {
+      resetAll();
+      eq((await push(CT([lineOf(p, size)]))).status, 200, `${p.slug} ${size}`);
+      eq(pushes[0].Amount, p.price, "the catalogue price");
+    }
+    resetAll();
+    eq((await push(CT([lineOf(p, "Regular M"), lineOf(p, "Oversized M")]))).status, 200, `${p.slug} two fits, two lines`);
+    eq(pushes[0].Amount, p.price * 2, "both lines priced");
+    eq((await record()).items.map((i) => i.size), ["Regular M", "Oversized M"], "two lines on the record, each with its full size label");
+  }
+});
+
+await check("X3. the withdrawn S, M, L, XL and typos are refused with \"Choose a size\"; a stale old-label line is never priced", async () => {
+  for (const p of NINE_TEES) {
+    resetAll();
+    for (const size of ["S", "M", "L", "XL", "Oversize M", "M Oversized", "regular m", "Regular", "Oversized  M", "Regular|M", ""]) {
+      const res = await push(CT([lineOf(p, size)]));
+      eq(res.status, 400, `${p.slug} ${JSON.stringify(size)}`);
+    }
+    const none = await push(CT([{ ...lineOf(p, "Regular M"), size: undefined }]));
+    eq(none.status, 400, "no size");
+    has((await none.json()).message, `Choose a size for the ${p.name}.`, "the existing message");
+    eq(pushes.length, 0, "nothing pushed, so nothing priced");
+  }
+});
+
+await check("X4. colours still required where the tee has them, and still refused where it has none", async () => {
+  for (const p of NINE_TEES) {
+    resetAll();
+    if (p.colours) {
+      eq((await push(CT([{ slug: p.slug, qty: 1, size: "Regular M" }]))).status, 400, `${p.slug} needs a colour`);
+    } else {
+      eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black", size: "Regular M" }]))).status, 400, `${p.slug} takes no colour`);
+    }
+  }
+});
+
+await check("X5. STOCK IS NOT SPLIT BY FIT: twenty across four colour, fit and size lines is accepted, twenty-one is refused", async () => {
+  const p = NINE_TEES.find((t) => t.slug === "tee-trust-no-one");
+  const mix = (a, b, c, d) => [
+    { slug: p.slug, qty: a, colour: "Black", size: "Regular M" },
+    { slug: p.slug, qty: b, colour: "Black", size: "Oversized M" },
+    { slug: p.slug, qty: c, colour: "Red", size: "Regular L" },
+    { slug: p.slug, qty: d, colour: "Grey", size: "Oversized XL" },
+  ];
+  resetAll();
+  eq((await push(CT(mix(5, 5, 5, 5)))).status, 200, "20 in all");
+  resetAll();
+  const over = await push(CT(mix(5, 5, 5, 6)));
+  eq(over.status, 409, "21 in all");
+  has((await over.json()).message, "only 20 of the", "the one figure");
+  eq(pushes.length, 0, "nothing pushed");
+});
+
+await check("X6. /order and /order-received: eight live rows per colour, the withdrawn four only on the confirmation, and an old-label cart line is dropped without throwing", async () => {
+  globalThis.__products = SHIPPED;
+  const mod = await import(`${pathToFileURL(join(tsDir, "products.ts")).href}?n=${tsLoads++}`);
+  for (const slug of NINE_TEES.map((p) => p.slug)) {
+    const product = mod.products.find((p) => p.slug === slug);
+    const shades = product.colours ? product.colours.filter((c) => c.available !== false).length : 1;
+    const live = mod.variantsOf(product).map((v) => v.key);
+    eq(live.length, 8 * shades, `${slug} live rows`);
+    eq(live.some((k) => /\|(S|M|L|XL)$/.test(k)), false, "no withdrawn row on /order");
+    const history = mod.historicVariantsOf(product).map((v) => v.key);
+    eq(history.some((k) => k.endsWith("|XL") || k.endsWith("||XL")), true, "the old XL still has a row on /track and /order-received");
+    eq(history.length >= live.length + 4, true, "the withdrawn four are there as history");
+    const shown = mod.historicVariantsOf(product).find((v) => v.size === "Oversized M");
+    has(shown.label, "Oversized fit, Medium (M)", "the full size label, in the long form");
+    const stale = product.colours ? `${slug}|${colourOf(product)}|S` : `${slug}||S`;
+    const page = runCart(JSON.stringify({ [stale]: 2 }), live);
+    eq(page.stored(), {}, "an old-label line is dropped and the cart ends empty");
   }
 });
 
