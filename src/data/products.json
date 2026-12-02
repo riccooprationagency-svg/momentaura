@@ -541,20 +541,28 @@
     "stockCountedAt": "2026-11-18T22:59:07+03:00",
     "photos": [
       {
-        "src": "/img/tee-white-three-cats-1-800.3bcefd09.webp",
-        "alt": "White t-shirt, flat on a grey backdrop, with a small MOMENTAURA mark at the chest and a print of three stacked cartoon cats at the lower hem with the words Wow and Hi",
+        "src": "/img/tee-white-three-cats-1-800.8bc8701b.webp",
+        "alt": "Render of a woman in a white t-shirt printed with three stacked cartoon cats and the words Wow and Hi, black joggers and white sneakers, hands in pockets, brown studio backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       },
       {
-        "src": "/img/tee-white-three-cats-2-800.41e37c81.webp",
-        "alt": "Studio render of a woman in the white t-shirt with the cat print and brown wide-leg trousers, standing against a beige wall",
+        "src": "/img/tee-white-three-cats-2-800.d3d77547.webp",
+        "alt": "Render of a woman standing at a slight angle in a white t-shirt with the three stacked cartoon cats print, black joggers and white sneakers, brown studio backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       },
       {
-        "src": "/img/tee-white-three-cats-3-800.d3d77547.webp",
-        "alt": "Render of a woman in a white t-shirt printed with three stacked cartoon cats and the words Wow and Hi, black joggers and white sneakers, brown studio backdrop.",
+        "src": "/img/tee-white-three-cats-3-800.c94101fe.webp",
+        "alt": "Render of a smiling woman leaning to one side in a white t-shirt with the three stacked cartoon cats print, black joggers and white sneakers, brown studio backdrop.",
         "width": 800,
         "height": 1067,
         "widths": [
@@ -564,7 +572,7 @@
       },
       {
         "src": "/img/tee-white-three-cats-4-800.6a9f646b.webp",
-        "alt": "Render of a woman seen from the side in a white t-shirt printed with three stacked cartoon cats, black joggers and white sneakers, brown studio backdrop.",
+        "alt": "Render of a woman seen from the side in a white t-shirt with the three stacked cartoon cats print, black joggers and white sneakers, brown studio backdrop.",
         "width": 800,
         "height": 1067,
         "widths": [
@@ -615,16 +623,14 @@
     "stockCountedAt": "2026-11-18T22:59:07+03:00",
     "photos": [
       {
-        "src": "/img/tee-white-line-art-face-1-800.711c96b2.webp",
-        "alt": "White t-shirt, flat on white, with a small MOMENTAURA mark at the chest and a line drawing of a woman's face with closed eyes and red lips",
+        "src": "/img/tee-white-line-art-face-1-800.93224d9c.webp",
+        "alt": "Render of a woman in a white t-shirt printed with a black line drawing of a rose and half a woman's face with a closed eye, black joggers and white sneakers, brown studio backdrop.",
         "width": 800,
-        "height": 1067
-      },
-      {
-        "src": "/img/tee-white-line-art-face-2-800.0d817307.webp",
-        "alt": "Studio render of a woman in the white line-art face t-shirt and brown wide-leg trousers, standing against a beige wall",
-        "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
@@ -669,16 +675,34 @@
     "stockCountedAt": "2026-11-18T22:59:07+03:00",
     "photos": [
       {
-        "src": "/img/tee-white-yellow-hands-1-800.4b6e4c20.webp",
-        "alt": "White t-shirt, flat on a grey backdrop, with a small MOMENTAURA mark at the chest and a print of two large yellow cartoon hands gripping the shirt, one from the left and a second at the right edge",
+        "src": "/img/tee-white-yellow-hands-1-800.e9b487e7.webp",
+        "alt": "Render of a woman with one hand in her pocket in a white t-shirt with the yellow cartoon hand print at the hip, black joggers and white sneakers, plain grey backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       },
       {
-        "src": "/img/tee-white-yellow-hands-2-800.290e0727.webp",
-        "alt": "Studio render of a woman in the white t-shirt with the yellow hands print and brown wide-leg trousers, standing against a beige wall",
+        "src": "/img/tee-white-yellow-hands-2-800.b29d7e09.webp",
+        "alt": "Render of a smiling woman in a white t-shirt with the yellow cartoon hand print at the hip, black joggers and white sneakers, plain grey backdrop.",
         "width": 800,
-        "height": 1067
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/tee-white-yellow-hands-3-800.efeddd72.webp",
+        "alt": "Render of a woman in a white t-shirt printed with a large yellow cartoon hand gripping the shirt at the hip, black joggers and white sneakers, plain grey backdrop.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
       }
     ],
     "photoKind": "render",
