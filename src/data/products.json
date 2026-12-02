@@ -1382,7 +1382,27 @@
     "photos": [
       {
         "src": "/img/pajamas-red-buffalo-check-1-800.f5b81321.webp",
-        "alt": "Woman standing full length in a red and black buffalo-check pajama set: long-sleeved crew-neck top and trousers with small white snowflakes, hands in the pockets, white socks, plain white background.",
+        "alt": "Render of a woman standing full length in a red and black buffalo-check pajama set: long-sleeved crew-neck top and trousers with small white snowflakes, hands in the pockets, white socks, plain white background.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/pajamas-red-buffalo-check-2-800.49812983.webp",
+        "alt": "Render of a close-up of the red and black buffalo-check pajama top with white snowflakes.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/pajamas-red-buffalo-check-3-800.e105393d.webp",
+        "alt": "Render of the red and black buffalo-check pajama top with white snowflakes, shown on its own.",
         "width": 800,
         "height": 1067,
         "widths": [
@@ -1430,7 +1450,17 @@
     "photos": [
       {
         "src": "/img/pajamas-fair-isle-1-800.f4803c96.webp",
-        "alt": "Woman standing full length in an off-white Fair Isle pajama set: long-sleeved top and cuffed trousers with red snowflakes, green trees and a row of green reindeer across the chest, hands in the pockets, white socks, plain white background.",
+        "alt": "Render of a woman standing full length in an off-white Fair Isle pajama set: long-sleeved top and cuffed trousers with red snowflakes, green trees and a row of green reindeer across the chest, hands in the pockets, white socks, plain white background.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/pajamas-fair-isle-2-800.3072480a.webp",
+        "alt": "Render of a close-up of the off-white Fair Isle sweatshirt with its knitted holiday pattern.",
         "width": 800,
         "height": 1067,
         "widths": [
@@ -1478,7 +1508,17 @@
     "photos": [
       {
         "src": "/img/pajamas-green-santa-cookies-1-800.97dcc52d.webp",
-        "alt": "Woman standing full length in a forest-green pajama set printed with red and white Santas, cookies and small red shapes, with a white collar trim, hands in the pockets, white socks, plain white background.",
+        "alt": "Render of a woman standing full length in a forest-green pajama set printed with red and white Santas, cookies and small red shapes, with a white collar trim, hands in the pockets, white socks, plain white background.",
+        "width": 800,
+        "height": 1067,
+        "widths": [
+          400,
+          800
+        ]
+      },
+      {
+        "src": "/img/pajamas-green-santa-cookies-2-800.0d59831c.webp",
+        "alt": "Render of the forest-green Santa pajama top with its cookie print, shown from the waist up.",
         "width": 800,
         "height": 1067,
         "widths": [
