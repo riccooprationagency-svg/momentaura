@@ -47,6 +47,8 @@ const MAX_AREA = 80;
 const MAX_LANDMARK = 120;
 const MAX_PHOTOS = 3;
 const MAX_RECEIPT = 30;
+const MAX_SLUG = 64;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function formatEastAfricaTime(timestamp) {
   const d = new Date(timestamp);
@@ -75,7 +77,31 @@ function itemLabel(item) {
 
 const ksh = (value) => `KSh ${Number(value || 0).toLocaleString("en-KE")}`;
 
-export function formatAlertMessage(record) {
+/* The shop's own address, for the links and the pictures. Configured and never
+ * taken from a request; anything but https is no origin at all. */
+function siteOrigin(env) {
+  const origin = String(env?.SITE_ORIGIN || env?.MPESA_CALLBACK_ORIGIN || "").replace(/\/$/, "");
+  return /^https:\/\//.test(origin) ? origin : "";
+}
+
+/* Each item line, followed the first time its product appears by a link to that
+ * product's page. The link is built from the configured origin and the record's
+ * slug and nothing else. With no origin, or a slug that is not shaped like one,
+ * there is no link. */
+function itemLinesWithLinks(env, items) {
+  const origin = siteOrigin(env);
+  const linked = new Set();
+  return items.flatMap((item) => {
+    const line = `${item.qty}x ${itemLabel(item)}`;
+    const slug = item.slug;
+    const usable = typeof slug === "string" && slug.length <= MAX_SLUG && SLUG.test(slug);
+    if (!origin || !usable || linked.has(slug)) return [line];
+    linked.add(slug);
+    return [line, `Product: ${origin}/products/${slug}/`];
+  });
+}
+
+export function formatAlertMessage(record, env) {
   const ref = record.reference || "";
   const plan = planOf(record);
   /* The order's total, which for a deposit order is more than the amount that
@@ -87,7 +113,7 @@ export function formatAlertMessage(record) {
     : [total];
 
   const items = Array.isArray(record.items) ? record.items : [];
-  const itemLines = items.map((item) => `${item.qty}x ${itemLabel(item)}`);
+  const itemLines = itemLinesWithLinks(env, items);
 
   const name = typeof record.name === "string" ? record.name.trim().slice(0, MAX_NAME) : "";
   const phone = typeof record.msisdn === "string" ? record.msisdn : "";
@@ -145,7 +171,8 @@ async function sendTelegram(env, reference, text) {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      /* No preview card for the product links: the pictures are their own messages. */
+      body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
     });
     if (!res.ok) {
       console.log(JSON.stringify({ at: "alert", reference, channel: "telegram", code: "http_error", status: res.status }));
@@ -184,8 +211,8 @@ async function sendTelegramPhoto(env, reference, photoUrl, caption) {
  * image when it has one. The origin is configured and never taken from a
  * request; with none, there is no picture rather than a guessed address. */
 export function alertPhotos(env, record) {
-  const origin = String(env.SITE_ORIGIN || env.MPESA_CALLBACK_ORIGIN || "").replace(/\/$/, "");
-  if (!/^https:\/\//.test(origin)) return [];
+  const origin = siteOrigin(env);
+  if (!origin) return [];
 
   const out = [];
   const seen = new Set();
@@ -232,7 +259,7 @@ export async function sendAlerts(env, record) {
   try {
     if (!isProduction(env)) return;
 
-    const message = formatAlertMessage(record);
+    const message = formatAlertMessage(record, env);
     const ref = record.reference || "";
 
     await Promise.allSettled([

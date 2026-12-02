@@ -1527,6 +1527,80 @@ const ONE_TEE = [{ slug: "crew-tee", qty: 3, name: "Crew tee", unitPrice: 670 }]
   contains(telegramCalls[0].body.text, "1x The Femme Aura: Graphic Tee (White, Oversized XL)", "the Oversized line");
 }
 
+/* ================= paid-order alert: a link to each product ================= */
+
+console.log("\n  Order alert tests (product links)\n");
+
+const linksIn = (text) => text.split("\n").filter((l) => l.includes("/products/"));
+const PRODUCT_URL = "https://momentaurastores.co.ke/products";
+
+/* 42. One product, one link, under its item line; and Telegram is told not to draw a preview card */
+{
+  telegramCalls = [];
+  emailCalls = [];
+  await settleOrder({ ref: "MA-LINK-0042", items: [{ slug: "crew-tee", qty: 1 }] });
+  const { text, link_preview_options } = telegramCalls[0].body;
+  eq(linksIn(text).join("|"), `Product: ${PRODUCT_URL}/crew-tee/`, "one product, one link, trailing slash");
+  contains(text, `1x Crew tee\nProduct: ${PRODUCT_URL}/crew-tee/`, "under its item line");
+  eq(link_preview_options?.is_disabled, true, "no link preview card");
+  eq(emailCalls[0].body.text, text, "the email carries the same text");
+}
+
+/* 43. Two lines of one product, one link */
+{
+  telegramCalls = [];
+  await settleOrder({
+    ref: "MA-LINK-0043",
+    items: [
+      { slug: "colour-tee", qty: 1, colour: "White", size: "M", name: "Colour tee" },
+      { slug: "colour-tee", qty: 2, colour: "Black", size: "XL", name: "Colour tee" },
+    ],
+  });
+  const text = telegramCalls[0].body.text;
+  eq(linksIn(text).join("|"), `Product: ${PRODUCT_URL}/colour-tee/`, "two lines of one product, one link");
+  contains(text, "2x Colour tee (Black, XL)", "the second line still prints");
+}
+
+/* 44. Two products, two links, each under its own line */
+{
+  telegramCalls = [];
+  await settleOrder({ ref: "MA-LINK-0044", items: [{ slug: "crew-tee", qty: 1 }, { slug: "faith-hoodie", qty: 1 }] });
+  const text = telegramCalls[0].body.text;
+  eq(linksIn(text).length, 2, "two products, two links");
+  contains(text, `1x Crew tee\nProduct: ${PRODUCT_URL}/crew-tee/\n1x Faith hoodie\nProduct: ${PRODUCT_URL}/faith-hoodie/`, "each under its own line");
+}
+
+/* 45. No valid origin, no link, and nothing else changes */
+{
+  const none = [
+    ["no origin", ALERT_ENV],
+    ["an http origin", { ...ALERT_ENV, SITE_ORIGIN: "http://momentaurastores.co.ke" }],
+  ];
+  for (const [i, [why, env]] of none.entries()) {
+    telegramCalls = [];
+    await settleOrder({ env, ref: `MA-LINK-045${i}`, items: [{ slug: "crew-tee", qty: 1 }] });
+    const text = telegramCalls[0].body.text;
+    lacks(text, "/products/", `${why}: no link`);
+    lacks(text, "Product:", `${why}: no empty label`);
+    contains(text, "1x Crew tee", `${why}: the item line is unaffected`);
+  }
+}
+
+/* 46. Only a slug shaped like a slug goes into a URL, and never a name */
+{
+  const bad = ["../admin", "Crew Tee", "a/b", "crew-tee?x=1", "crew-tee\nx", "-crew", "", "a".repeat(65), 42, undefined];
+  for (const slug of bad) {
+    const text = formatAlertMessage({ reference: "MA-LINK-0046", amount: 1, items: [{ slug, qty: 1, name: "Odd item" }] }, PHOTO_ENV);
+    lacks(text, "/products/", `no link for slug ${JSON.stringify(slug)}`);
+    contains(text, "1x Odd item", `the item line still prints for ${JSON.stringify(slug)}`);
+  }
+  const text = formatAlertMessage(
+    { reference: "MA-LINK-0046", amount: 1, items: [{ slug: "crew-tee", qty: 1, name: "https://evil.example/x" }] },
+    PHOTO_ENV,
+  );
+  eq(linksIn(text).join("|"), `Product: ${PRODUCT_URL}/crew-tee/`, "the URL is built from the slug, not the name");
+}
+
 /* Restore fetch */
 globalThis.fetch = originalFetch;
 
