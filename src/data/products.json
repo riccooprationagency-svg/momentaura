@@ -711,21 +711,11 @@
     "dispatch": "Nairobi",
     "stock": 20,
     "stockCountedAt": "2026-11-18T22:59:07+03:00",
-    "description": "The t-shirt only. The red and black check trousers in the photographs are not included.",
+    "description": "The t-shirt only. The red and black check trousers in the pictures are not included.",
     "photos": [
       {
         "src": "/img/tee-white-woman-with-drink-1-800.ba234462.webp",
-        "alt": "A smiling woman in a white t-shirt with a small black M mark at the chest and a printed illustration of a woman in sunglasses holding a glass and making a peace sign, in red and black check trousers against a grey studio backdrop",
-        "width": 800,
-        "height": 1067,
-        "widths": [
-          400,
-          800
-        ]
-      },
-      {
-        "src": "/img/tee-white-woman-with-drink-2-800.fd4d156d.webp",
-        "alt": "Side view of the same white t-shirt on a woman in sunglasses, with the small black M mark at the chest and the DRAMATIC illustration, in red and black check trousers against a grey studio backdrop",
+        "alt": "Render of a smiling woman in a white t-shirt with a small black M mark at the chest and a printed illustration of a woman in sunglasses holding a glass and making a peace sign, in red and black check trousers against a grey studio backdrop",
         "width": 800,
         "height": 1067,
         "widths": [
@@ -812,7 +802,7 @@
         "photos": [
           {
             "src": "/img/tee-white-woman-with-drink-black-1-800.81855eda.webp",
-            "alt": "A smiling woman in a black t-shirt with a small white M mark at the chest and the same DRAMATIC illustration of a woman holding a glass and making a peace sign, in red and black check trousers against a grey studio backdrop",
+            "alt": "Render of a smiling woman in a black t-shirt with a small white M mark at the chest and the same DRAMATIC illustration of a woman holding a glass and making a peace sign, in red and black check trousers against a grey studio backdrop",
             "width": 800,
             "height": 1067,
             "widths": [
