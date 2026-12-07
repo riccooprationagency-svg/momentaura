@@ -150,7 +150,24 @@ const networks = [known(site.social?.facebook) && "Facebook", known(site.social?
         listed above because it is taking the payment. The company hosting this site, because the pages and the order have
         to pass through it. Your delivery details are used to get the order to you.
         {afterPaid.length > 0 && " WhatsApp, which carries the order messages described above, and so sees your phone number and those messages. "}
-        Nothing is sold, shared for advertising, or handed to a data broker.
+        Order information is shared with Meta for ad measurement only if you choose
+        the optional setting at checkout.
+      </p>
+
+      <h2 class="page__sub" id="ads">Ad measurement</h2>
+      <p class="page__body">
+        If you opt in at checkout, MomentAura's server sends Meta an event after your
+        M-Pesa payment is confirmed. It includes the time, the amount paid in Kenyan
+        shillings, the checkout page, your browser's user-agent string, a hashed version
+        of your payment phone number, and a hashed order reference to identify repeats.
+        Meta can use the hashed phone number to match the payment to a Meta account and
+        measure whether an ad led to a purchase. The phone number itself, your M-Pesa
+        receipt, name, email and delivery address are kept out of the event.
+      </p>
+      <p class="page__body">
+        Leave the checkbox clear to skip ad measurement. Either choice lets you pay
+        and receive your order. If you opted in and have a question about that choice,
+        use the <a href="/contact">contact</a> page.
       </p>
 
       <h2 class="page__sub">WhatsApp, social pages and email</h2>
