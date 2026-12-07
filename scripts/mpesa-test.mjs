@@ -3213,8 +3213,18 @@ const cartSource = stripTypeScriptTypes(readFileSync(join(ROOT, "src", "scripts"
 const SIZES = [{ label: "M", chestCm: null, lengthCm: null }, { label: "L", chestCm: null, lengthCm: null }];
 const OLD_KEY = "momentaura.order.v1";
 
-function runCart(stored, keys) {
+/* `extra` hands the page the browser things the Meta pixel code touches. With none
+   the page is a development machine: not the production host, so no pixel loads
+   and every existing case above is unchanged.
+     host    location.hostname           px    body[data-px]       gpc   Global Privacy Control
+     add     extra [data-add] dataset    disk  extra localStorage entries
+     fetchFn replaces the stub fetch     path / search  the page address
+     rowData extra dataset on every row, for a test product marker */
+function runCart(stored, keys, extra = {}) {
   const heard = new Map();
+  const appended = [];
+  const replaced = [];
+  const memory = extra.session ?? new Map();
   const node = (name, extra = {}) => ({
     hidden: false, textContent: "", value: "", dataset: {}, ...extra,
     querySelector: () => null,
@@ -3224,34 +3234,130 @@ function runCart(stored, keys) {
     focus() {},
     addEventListener: (type, handler) => heard.set(`${name}:${type}`, handler),
   });
-  const rows = keys.map((key) => node(key, { hidden: true, dataset: { key, price: "1000", stock: "20", name: "Guard tee" } }));
+  const rows = keys.map((key) => node(key, { hidden: true, dataset: { key, price: "1000", stock: "20", name: "Guard tee", ...(extra.rowData ?? {}) } }));
   const found = {
     "[data-order-empty]": node("empty"),
     "[data-order-live]": node("live", { hidden: true }),
-    "[data-add]": node("add", { dataset: { slug: "guard-tee", stock: "20" } }),
+    "[data-add]": node("add", { dataset: { slug: "guard-tee", stock: "20", ...(extra.add ?? {}) } }),
     "[data-field=size]": node("size"),
     "[data-checkout-form]": node("form"),
     "[data-checkout-submit]": node("submit", { dataset: { busy: "Sending", pay: "Pay" } }),
+    ...(extra.found ?? {}),
   };
-  const disk = new Map(stored === null ? [] : [[OLD_KEY, stored]]);
+  const disk = new Map([...(stored === null ? [] : [[OLD_KEY, stored]]), ...Object.entries(extra.disk ?? {})]);
   const sent = [];
-  new Function("document", "localStorage", "self", "fetch", "FormData", cartSource)(
-    { querySelector: (s) => found[s] ?? null, querySelectorAll: (s) => (s === "[data-line]" ? rows : []) },
-    { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v) },
-    { requestIdleCallback: (run) => run() },
-    async (url, init) => {
-      sent.push(JSON.parse(init.body));
-      return { status: 400, json: async () => ({ message: "stop here" }) };
+  const self = { requestIdleCallback: (run) => run() };
+  new Function("document", "localStorage", "self", "fetch", "FormData", "location", "navigator", "history", "sessionStorage", cartSource)(
+    {
+      body: { dataset: extra.px ? { px: extra.px } : {} },
+      head: { append: (el) => appended.push(el) },
+      createElement: () => ({}),
+      querySelector: (s) => found[s] ?? null,
+      querySelectorAll: (s) => (s === "[data-line]" ? rows : []),
     },
-    class { *[Symbol.iterator]() {} }
+    { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v) },
+    self,
+    extra.fetchFn ??
+      (async (url, init) => {
+        sent.push(JSON.parse(init.body));
+        return { status: 400, json: async () => ({ message: "stop here" }) };
+      }),
+    class { *[Symbol.iterator]() {} },
+    { hostname: extra.host ?? "localhost", pathname: extra.path ?? "/", search: extra.search ?? "" },
+    { globalPrivacyControl: extra.gpc === true },
+    { replaceState: (...args) => replaced.push(args) },
+    { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) }
   );
-  return { rows, found, heard, sent, stored: () => JSON.parse(disk.get(OLD_KEY) ?? "{}") };
+  /* What the pixel was told, in order: fbq queues every call until fbevents.js
+     arrives, and nothing here ever loads it. */
+  const pixel = () => (self.fbq ? Array.from(self.fbq.queue, (call) => Array.from(call)) : null);
+  return { rows, found, heard, sent, appended, replaced, memory, pixel, stored: () => JSON.parse(disk.get(OLD_KEY) ?? "{}") };
 }
 
 const liveKeys = async () => {
   const mod = await loadProducts({ sizes: SIZES });
   return mod.variantsOf(mod.products[0]).map((v) => v.key);
 };
+
+/* ---- the Meta pixel, as the cart loads and feeds it ---- */
+const PROD = "momentaurastores.co.ke";
+const PIXEL_ID = "2696447847461215";
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+await check("PX1. on the production host the pixel loads from the cart, switches automatic setup off, and reports PageView and ViewContent", async () => {
+  const page = runCart(null, ["guard-tee"], { host: PROD, px: PIXEL_ID, add: { price: "1000" }, found: { "[data-checkout-form]": null } });
+  eq(page.appended.map((s) => s.src), ["https://connect.facebook.net/en_US/fbevents.js"], "one external script, appended by the cart");
+  eq(page.pixel(), [
+    ["set", "autoConfig", false, PIXEL_ID],
+    ["init", PIXEL_ID],
+    ["track", "PageView"],
+    ["track", "ViewContent", { content_ids: ["guard-tee"], content_type: "product", value: 1000, currency: "KES" }, { eventID: undefined }],
+  ], "calls, in order");
+});
+
+await check("PX2. the pixel never loads off the production host, with Global Privacy Control, or without body[data-px]", async () => {
+  for (const [label, extra] of [
+    ["a preview or dev host", { host: "momentaura.pages.dev", px: PIXEL_ID }],
+    ["Global Privacy Control", { host: PROD, px: PIXEL_ID, gpc: true }],
+    ["a page with no data-px (a test product, /track)", { host: PROD }],
+  ]) {
+    const page = runCart(null, ["guard-tee"], { add: { price: "1000" }, ...extra });
+    eq([page.pixel(), page.appended.length], [null, 0], label);
+  }
+});
+
+await check("PX3. AddToCart carries the slug, price and currency, and nothing about the buyer", async () => {
+  const page = runCart(null, ["guard-tee||M"], { host: PROD, px: PIXEL_ID, add: { price: "1000" } });
+  page.found["[data-field=size]"].value = "M";
+  page.heard.get("add:click")({ preventDefault() {} });
+  const added = page.pixel().filter((call) => call[1] === "AddToCart");
+  eq(added, [["track", "AddToCart", { content_ids: ["guard-tee"], content_type: "product", value: 1000, currency: "KES" }, { eventID: undefined }]], "one AddToCart");
+});
+
+await check("PX7. checkout reports InitiateCheckout once, and nothing when the order holds a test product", async () => {
+  const live = runCart('{"guard-tee":1}', ["guard-tee"], { host: PROD, px: PIXEL_ID, found: { "[data-add]": null } });
+  const test = runCart('{"guard-tee":1}', ["guard-tee"], { host: PROD, px: PIXEL_ID, found: { "[data-add]": null }, rowData: { test: "true" } });
+  eq([live, test].map((p) => p.pixel().filter((c) => c[1] === "InitiateCheckout").length), [1, 0], "InitiateCheckout per page");
+});
+
+const placedFor = (reference) => JSON.stringify({ reference, checkoutRequestId: "ws_CO_1", items: [{ slug: "guard-tee", qty: 1 }] });
+const paidFetch = (total) => async () => ({ status: 200, json: async () => ({ status: "paid", reference: "MA-ABCD-EFGH", breakdown: total ? { total } : {} }) });
+const confirmation = (extra = {}) => ({
+  host: PROD,
+  px: PIXEL_ID,
+  path: "/order-received",
+  search: "?ref=MA-ABCD-EFGH",
+  disk: { "momentaura.placed.v1": placedFor("MA-ABCD-EFGH") },
+  found: { "[data-received]": { hidden: true, textContent: "", dataset: {}, querySelector: () => null }, "[data-received-none]": { hidden: false, textContent: "", dataset: {}, querySelector: () => null } },
+  fetchFn: paidFetch("KSh 1,300"),
+  ...extra,
+});
+
+await check("PX4. a paid order reports one Purchase, valued at the order total, with no PageView and no reference left in the address", async () => {
+  const page = runCart(null, ["guard-tee"], confirmation());
+  await settle();
+  const calls = page.pixel();
+  eq(calls.some((c) => c[1] === "PageView"), false, "no PageView on the confirmation");
+  eq(calls.filter((c) => c[1] === "Purchase"), [["track", "Purchase", { value: 1300, currency: "KES" }, { eventID: "MA-ABCD-EFGH" }]], "one Purchase");
+  eq(page.replaced, [[null, "", "/order-received"]], "the address is rewritten to the path alone, before anything is reported");
+});
+
+await check("PX5. a refresh of the confirmation does not report the same sale twice", async () => {
+  const session = new Map();
+  const first = runCart(null, ["guard-tee"], confirmation({ session }));
+  await settle();
+  const second = runCart(null, ["guard-tee"], confirmation({ session }));
+  await settle();
+  eq([first, second].map((p) => p.pixel().filter((c) => c[1] === "Purchase").length), [1, 0], "Purchases per load");
+});
+
+await check("PX6. no Purchase for a test product, an unpaid order, or a paid order with no total", async () => {
+  const testRow = runCart(null, ["guard-tee"], confirmation({ rowData: { test: "true" } }));
+  const pending = runCart(null, ["guard-tee"], confirmation({ fetchFn: async () => ({ status: 200, json: async () => ({ status: "failed", breakdown: { total: "KSh 1,300" } }) }) }));
+  const noTotal = runCart(null, ["guard-tee"], confirmation({ fetchFn: paidFetch(null) }));
+  await settle();
+  eq([testRow, pending, noTotal].map((p) => p.pixel().filter((c) => c[1] === "Purchase").length), [0, 0, 0], "Purchases");
+});
 
 await check("AN OLD-FORMAT KEY IS DROPPED ON /order WITHOUT THROWING, and the rest of the order still shows", async () => {
   const page = runCart('{"guard-tee":2,"guard-tee||M":1}', await liveKeys());
