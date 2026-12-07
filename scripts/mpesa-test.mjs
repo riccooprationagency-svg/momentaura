@@ -3477,10 +3477,7 @@ await check("TI1. the three shipped test items are KSh 5 test products with no p
   for (const item of TEST_ITEMS) {
     eq(
       [item.test, item.price, item.stock, item.stockCountedAt, item.category, item.photos],
-      // TEMPORARY (PR #103): test-item-a and test-item-b are open at stock 5 for one live order. The follow-up PR puts this back to stock 0 for all three.
-      item.slug === "test-item-c"
-        ? [true, 5, 0, null, "accessories", []]
-        : [true, 5, 5, "2026-12-07T16:00:00+03:00", "accessories", []],
+      [true, 5, 0, null, "accessories", []],
       item.slug,
     );
   }
