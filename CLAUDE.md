@@ -26,6 +26,18 @@ never imports it, and a deploy installed with `--omit=dev` emits byte-identical 
 It is pinned rather than ranged because it decides what a photograph looks like, and the
 same frame through a different libvips is different bytes.
 
+**One owner exception to "the cart is the only client-side JavaScript", dated 7 December
+2026, at Ric's instruction in that session: the Meta pixel.** `fbevents.js` is loaded from
+`https://connect.facebook.net` by the one cart script at idle, never by a tag in the HTML, so
+V4's "no inline script anywhere" and "one `.js` in `dist/`" still hold. It loads only on
+`momentaurastores.co.ke`, never when the browser sends Global Privacy Control, never on a
+product with `test: true` or on `/track`, with automatic configuration off. It is sent a
+product slug, a price, a currency and a paid order total, and nothing personal. The checkout
+checkbox and the server-side Conversions API send that preceded it are removed. The pixel ID
+is `site.json` `metaPixelId`. The privacy page says all of this; it no longer says "no tracking
+pixels" or "no cookies". This is the only third-party script, and it is not a precedent for a
+second: the next one needs the owner's written decision in this file as this one has.
+
 V1 in `verify.mjs` now holds a named list rather than asserting an absence — a budget
 rather than a fact — and asserts the pin. **The next name argues its case in that comment,
 with what it buys and what it costs, in the commit that adds it.** An allow-list of one is
@@ -433,7 +445,7 @@ Kenyan mobile traffic on metered bundles.
 - LCP **under 2.5s on throttled 3G**
 - Text renders before any image completes. Zero render-blocking JS
 - No hero video below 480px — a still renders instead
-- Cart is the only client-side JS. `client:idle`, never `client:load`. There is no
+- Cart is the only client-side JS, apart from the Meta pixel it loads (see Stack). `client:idle`, never `client:load`. There is no
   framework here, so `client:idle` is a guarantee to build rather than a directive to
   write: the cart is a plain `<script>` in `Base.astro`, which Astro bundles and
   references as `type="module"`, and everything it does is deferred again behind
@@ -477,7 +489,9 @@ campaign live is made and the owner tries its preview on a phone first.
 - Naming a service in plain text to say where a link goes or how a payment is made (M-Pesa, WhatsApp, Facebook, Instagram) is allowed. Logos, wordmarks, icons and branded products are not.
 - Exception, decided by Ric, 28 Nov 2026: the footer's three links to MomentAura's own profiles (Facebook, Instagram, WhatsApp) may carry a single-colour inline SVG glyph of that platform beside the visible text label. Single colour only, set by currentColor. No gradient, no brand colour, no raster image. Footer only. Every other use of a third-party logo, wordmark or icon stays banned.
 - Footer and contact-page links to the shop's own WhatsApp, Facebook and Instagram profiles may carry that platform's own mark, unmodified, drawn in `currentColor`, beside the visible text label, inside a 44px touch target. No brand colours, no other third-party mark anywhere, no mark used decoratively. This is the only exception to the logo ban. An icon that is a labelled link is functional; the "decorative icons" ban is about the other kind.
-- Privacy policy and a working marketing opt-out ship with the first deploy
+- Privacy policy and a working marketing opt-out ship with the first deploy. The Meta pixel's
+  opt-outs are the Global Privacy Control signal, blocking `connect.facebook.net`, Meta's own
+  ad settings and the contact page, all named on `/privacy`; there is no checkbox for it.
 - Never state a stock figure, capacity, date or lead time that is not true
 
 ---
@@ -567,8 +581,11 @@ campaign live is made and the owner tries its preview on a phone first.
   from every page, and no inline `<script>` body anywhere in the output. Absence needs no
   judgement and a budget nobody counts becomes a comment, which is why the loosening had
   to buy a tighter rule somewhere else.
-  **The byte budget has moved three times — 5KB to 6.5KB at step 8, 6.5KB to 7KB at step
-  10, 7KB to 7.5KB at step 13 — and 7.5KB is final.** Step 8 paid for the checkout submit
+  **The byte budget has moved four times — 5KB to 6.5KB at step 8, 6.5KB to 7KB at step
+  10, 7KB to 7.5KB at step 13, and 7.5KB to 9KB on 7 December 2026 — and 7.5KB was called
+  final until the owner overrode it in writing for the Meta pixel, which is recorded beside
+  the constant in `verify.mjs` as STEP 14. Nothing was shrunk first, and that is stated there
+  as a miss. 9KB is now the ceiling.** Step 8 paid for the checkout submit
   and the confirmation screen; step 10 paid for order lookup, the sixth job this one script
   does; step 13 paid for the payment-status poll on the confirmation screen. Every raise is
   argued in `verify.mjs` beside the constant, and that is the only place the number may
