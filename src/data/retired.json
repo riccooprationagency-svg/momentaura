@@ -1,4 +1,8 @@
 [
   { "slug": "t-shirt", "name": "T-shirt", "price": 10 },
-  { "slug": "tee-chest-logo", "name": "T-shirt, MOMENTAURA chest logo", "price": 1200 }
+  { "slug": "tee-chest-logo", "name": "T-shirt, MOMENTAURA chest logo", "price": 1200 },
+  { "slug": "test-tshirt", "name": "Test T-shirt", "price": 10 },
+  { "slug": "test-item-a", "name": "Test item A", "price": 5 },
+  { "slug": "test-item-b", "name": "Test item B", "price": 5 },
+  { "slug": "test-item-c", "name": "Test item C", "price": 5 }
 ]
