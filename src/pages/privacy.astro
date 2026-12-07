@@ -64,14 +64,15 @@ const networks = [known(site.social?.facebook) && "Facebook", known(site.social?
         reports each page view and how long the page took to load. Cloudflare's
         documentation says it does not record the part of an address after a question
         mark, does not follow a visitor from one website to another, and keeps every
-        report for 7 days and about one in ten after that. There are no tracking pixels,
-        no advertising tags and no session recording. The fonts are served from this site
+        report for 7 days and about one in ten after that. There is one advertising tag,
+        the Meta pixel described under Ad measurement below, and no session recording. The fonts are served from this site
         rather than from a font network, so loading a page does not tell anyone else that
         you did.
       </p>
       <p class="page__body">
         There are no accounts and no passwords, so there is no store of credentials to
-        lose. There are no cookies. Checking an order needs its reference and the phone
+        lose. Apart from the cookies the Meta pixel sets, described under Ad measurement below, this
+        site sets none. Checking an order needs its reference and the phone
         number it was placed with, and nothing more.
       </p>
       <!-- functions/api/_throttle.js: a miss is counted in KV under the
@@ -150,24 +151,29 @@ const networks = [known(site.social?.facebook) && "Facebook", known(site.social?
         listed above because it is taking the payment. The company hosting this site, because the pages and the order have
         to pass through it. Your delivery details are used to get the order to you.
         {afterPaid.length > 0 && " WhatsApp, which carries the order messages described above, and so sees your phone number and those messages. "}
-        Order information is shared with Meta for ad measurement only if you choose
-        the optional setting at checkout.
+        Meta also receives the visits and actions described under Ad measurement below.
       </p>
 
       <h2 class="page__sub" id="ads">Ad measurement</h2>
       <p class="page__body">
-        If you opt in at checkout, MomentAura's server sends Meta an event after your
-        M-Pesa payment is confirmed. It includes the time, the amount paid in Kenyan
-        shillings, the checkout page, your browser's user-agent string, a hashed version
-        of your payment phone number, and a hashed order reference to identify repeats.
-        Meta can use the hashed phone number to match the payment to a Meta account and
-        measure whether an ad led to a purchase. The phone number itself, your M-Pesa
-        receipt, name, email and delivery address are kept out of the event.
+        This site loads Meta's advertising pixel from connect.facebook.net. It reports
+        that a page was opened, which product page was opened, when a product is added to
+        an order, when checkout is opened and, once M-Pesa confirms a payment, the order
+        total in Kenyan shillings. Meta's pixel also sets cookies in your browser and
+        receives your browser details and IP address, as it does on any site that uses
+        it. Meta can match that to a Facebook or Instagram account, to measure whether an
+        ad led to a purchase and to decide which ads to show.
       </p>
       <p class="page__body">
-        Leave the checkbox clear to skip ad measurement. Either choice lets you pay
-        and receive your order. If you opted in and have a question about that choice,
-        use the <a href="/contact">contact</a> page.
+        MomentAura does not pass your name, phone number, delivery address, M-Pesa
+        receipt or order reference to the pixel, and the order confirmation address is
+        shortened before anything is reported, so it does not carry the reference. The
+        pixel is set with its automatic setup switched off. It does not load on /track,
+        on the pages of products that exist only to test the shop, or when your browser
+        sends the Global Privacy Control signal. To stop it otherwise, block
+        connect.facebook.net in your browser, change your ad settings with Meta, or use
+        the <a href="/contact">contact</a> page. Whichever you choose, you can still pay
+        and receive your order.
       </p>
 
       <h2 class="page__sub">WhatsApp, social pages and email</h2>
