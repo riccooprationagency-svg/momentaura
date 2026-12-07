@@ -67,6 +67,8 @@ export interface Site {
    * having and a dishonest one is not, so the card is title and description
    * until a real photograph exists. It lands with the photography. */
   ogImage: string | null;
+  /** The Meta pixel / dataset ID, digits only, or null for no pixel. Loaded by cart.ts. */
+  metaPixelId: string | null;
   owner: {
     /** The real name of the person who packs and sends the orders. */
     name: string | null;
@@ -138,6 +140,10 @@ export interface Dispatch {
 }
 
 export const site = data as Site;
+
+if (site.metaPixelId !== null && !/^\d{10,20}$/.test(site.metaPixelId)) {
+  throw new Error("site.json metaPixelId: digits only, or null");
+}
 
 /** A value is usable only if it is a real one. Empty strings are not. */
 export const known = (value: unknown): boolean =>
