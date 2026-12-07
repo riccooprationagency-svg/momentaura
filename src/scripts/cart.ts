@@ -197,6 +197,70 @@ function paintAdded(): void {
   addButton.textContent = `Add${qty ? "ed" : ""} to order`;
 }
 
+/* ---------- the Meta pixel ----------
+ *
+ * Added at the owner's instruction on 7 December 2026, and recorded in CLAUDE.md
+ * and beside the budget in verify.mjs. It is the second job a visitor's browser
+ * does for an advertiser rather than for the buyer, so it is held narrow:
+ *
+ *   - it loads only on the production host, so a preview deploy or a developer's
+ *     machine never reports a visit as one
+ *   - it does not load at all when the browser sends Global Privacy Control
+ *   - body[data-px] is absent on a test product and on /track
+ *   - automatic configuration is switched off, so the pixel reads no form field
+ *     and detects no button click on its own
+ *   - nothing personal is passed: a product slug, a price, a currency and, once
+ *     M-Pesa confirms, the order total. No name, no phone, no address
+ *
+ * The script itself is loaded from here, at idle, so no page carries a tag and
+ * V4's "no inline script anywhere" still holds on the HTML. */
+const PX =
+  location.hostname === "momentaurastores.co.ke" && !(navigator as any).globalPrivacyControl
+    ? document.body.dataset.px
+    : undefined;
+
+const track = (event: string, data?: object, eventID?: string): void =>
+  (self as any).fbq?.("track", event, data, { eventID });
+
+/* One Purchase per order reference per tab: a refresh of /order-received runs
+ * the poll again, and a second Purchase would count the same sale twice. */
+const once = (key: string): boolean => {
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, "1");
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+function pixel(pageView: boolean): void {
+  if (!PX) return;
+  const w: any = self;
+  const f: any = (w.fbq = function () {
+    f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments);
+  });
+  w._fbq = f;
+  f.push = f;
+  f.loaded = true;
+  f.version = "2.0";
+  f.queue = [];
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = "https://connect.facebook.net/en_US/fbevents.js";
+  document.head.append(s);
+  f("set", "autoConfig", false, PX);
+  f("init", PX);
+  pageView && f("track", "PageView");
+}
+
+const item = () => ({
+  content_ids: [addButton!.dataset.slug],
+  content_type: "product",
+  value: +addButton!.dataset.price!,
+  currency: "KES",
+});
+
 if (addButton) {
   on(addButton, "click", (event) => {
     /* THE CHECK. aria-disabled does not prevent activation — it is a label for
@@ -219,6 +283,7 @@ if (addButton) {
     write(order);
     paintCount();
     paintAdded();
+    track("AddToCart", item());
   });
 }
 
@@ -237,6 +302,8 @@ const received = q("[data-received]");
 const receivedNone = q("[data-received-none]");
 
 const lines = qa("[data-line]");
+/* A visible row for a product that exists to test the shop. No event is sent for it. */
+const testy = () => lines.some((line) => !line.hidden && line.dataset.test);
 const emptyState = q("[data-order-empty]");
 const liveState = q("[data-order-live]");
 const totalValue = q("[data-order-total]");
@@ -894,6 +961,10 @@ function pollPaymentStatus(checkoutRequestId: string, reference: string, started
       /* Only an answer that proved the order — a 404 carries no status and
        * must not blank the Total line's fallback wording. */
       if (b.status) fill(b.breakdown);
+      if (b.status === "paid") {
+        const value = +(b.breakdown?.total ?? "").replace(/\D/g, "");
+        value && !testy() && once(reference) && track("Purchase", { value, currency: "KES" }, reference);
+      }
       b.status && b.status !== "pending" ? showStatus(b.status === "paid" ? "paid" : "failed") : retry();
     })
     .catch(retry);
@@ -919,6 +990,10 @@ function paintReceived(): void {
   if (!received || !receivedNone) return;
 
   const wanted = new URLSearchParams(location.search).get("ref");
+  /* The reference is read; it does not stay in the address, so the pixel never
+   * reports a page address that carries it. The stored snapshot is what a
+   * refresh reads, and a missing ?ref= already means "use the snapshot". */
+  history.replaceState(null, "", location.pathname);
 
   let snapshot: {
     reference?: string;
@@ -995,10 +1070,13 @@ for (const input of qa("[name=colour],[data-field=size]")) {
 }
 
 const start = () => {
+  pixel(!received);
   paintCount();
   paintAdded();
   paintOrder();
   paintReceived();
+  addButton && track("ViewContent", item());
+  form && !testy() && track("InitiateCheckout");
 };
 
 /* requestIdleCallback where it exists, a zero-delay timer where it does not. */

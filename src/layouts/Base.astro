@@ -47,9 +47,12 @@ interface Props {
    * address of whatever was mistyped. verify.mjs V13 asserts 404.html carries
    * neither. */
   addressable?: boolean;
+  /* Whether the Meta pixel may load here. TRUE BY DEFAULT; false on a product
+   * that exists only to test the shop, and on /track. */
+  track?: boolean;
 }
 
-const { title, description, system = "dark", index = true, addressable = true } = Astro.props;
+const { title, description, system = "dark", index = true, addressable = true, track = true } = Astro.props;
 
 const path = Astro.url.pathname;
 
@@ -187,7 +190,7 @@ const ld = JSON.stringify(organizationLd()).replace(/</g, "\\u003c");
     {import.meta.env.DEV && <style is:global set:html={devGuards} />}
   </head>
 
-  <body data-system={system}>
+  <body data-system={system} data-px={track ? (site.metaPixelId ?? undefined) : undefined}>
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="nav">

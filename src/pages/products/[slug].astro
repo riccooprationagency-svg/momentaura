@@ -155,7 +155,7 @@ const meta = [product.name, price(product.price)].join(", ");
 const description = product.dispatch ? `${meta}. Dispatched from ${product.dispatch}.` : `${meta}.`;
 ---
 
-<Base title={`${product.name} — MomentAura`} description={description} index={product.test !== true}>
+<Base title={`${product.name} — MomentAura`} description={description} index={product.test !== true} track={product.test !== true}>
   <section class="detail" data-system={system}>
     <div
       class:list={[
@@ -284,7 +284,7 @@ const description = product.dispatch ? `${meta}. Dispatched from ${product.dispa
               <span class="detail__soldout">Unavailable</span>
             </Button>
           ) : (
-            <Button variant="filled" data-add data-slug={product.slug} data-stock={product.stock} data-pick="Choose a size to add this to your order.">
+            <Button variant="filled" data-add data-slug={product.slug} data-stock={product.stock} data-price={product.price} data-pick="Choose a size to add this to your order.">
               Add to order
             </Button>
           )
