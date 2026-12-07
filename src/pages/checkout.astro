@@ -255,6 +255,12 @@ const groups = timingGroups();
             hidden
           ></p>
 
+          <label class="checkout__measurement">
+            <input type="checkbox" name="adMeasurement" value="yes" />
+            <span>Allow MomentAura to share this payment with Meta to measure ads. This is optional.</span>
+          </label>
+          <p class="checkout__measurement-details"><a href="/privacy#ads">What is shared with Meta</a></p>
+
           <div class="checkout__actions">
             <!-- data-pay is the label the cart extends with the total once a
                  county is chosen: "Pay with M-Pesa — KSh 900". Until then, and
@@ -535,6 +541,17 @@ const groups = timingGroups();
   .promo :global(.field__error) {
     grid-area: 4 / 1 / 5 / -1;
     font-size: var(--t-body-sm);
+  }
+
+  .checkout__measurement {
+    display: flex;
+    align-items: center;
+    gap: var(--s-12);
+    min-height: var(--tap-target);
+  }
+
+  .checkout__measurement-details {
+    margin-block-end: var(--s-16);
   }
 
   .checkout__actions {

@@ -34,6 +34,7 @@
 import { phoneKey, promoPhoneKey, promoUseKey } from "./_promo.js";
 import { soldKey } from "./_stock.js";
 import { sendAlerts } from "./_alert.js";
+import { sendMetaPurchase } from "./_meta-purchase.js";
 
 /** How long a pending order stays readable. */
 const TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -303,6 +304,16 @@ export async function settle(env, checkoutRequestId, result, context) {
       }
     } catch {
       console.log(JSON.stringify({ at: "alert", reference: paid.reference, code: "dispatch_failed" }));
+    }
+
+    try {
+      if (typeof context?.waitUntil === "function") {
+        context.waitUntil(sendMetaPurchase(env, paid));
+      } else if (typeof context === "function") {
+        context(sendMetaPurchase(env, paid));
+      }
+    } catch {
+      console.log(JSON.stringify({ at: "meta_purchase", code: "dispatch_failed" }));
     }
 
     return { outcome: "settled", record: paid };
