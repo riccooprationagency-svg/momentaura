@@ -153,7 +153,7 @@ const afterPaid = afterPaymentLines();
           }
           {
             retired.map((item) => (
-              <li class="rline" data-line data-retired data-slug={item.slug} data-key={item.slug} data-name={item.name} data-price={item.price} data-lead="" hidden>
+              <li class="rline" data-line data-retired data-slug={item.slug} data-test={item.test || undefined} data-key={item.slug} data-name={item.name} data-price={item.price} data-lead="" hidden>
                 <span class="rline__name">{item.name}</span>
                 <span class="rline__qty"><span data-qty>0</span> &times; {price(item.price)}</span>
                 <span class="rline__amount" data-line-total />

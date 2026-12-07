@@ -118,18 +118,23 @@ globalThis.__catalogue.push({
   colours: [{ label: "Black", available: true }], sizes: [{ label: "M", chestCm: null, lengthCm: null }],
 });
 
-/* THE REAL TEST SHIRT, read from the shipped catalogue and given stock for the
-   cases: the shipped entry is at stock 0 until the owner confirms it, and a test
-   that edited the shipped file to run would be testing something else. */
 const SHIPPED = JSON.parse(readFileSync(join(ROOT, "src", "data", "products.json"), "utf8"));
-const TEST_TEE = SHIPPED.find((p) => p.slug === "test-tshirt");
-if (!TEST_TEE) throw new Error("products.json has no test-tshirt entry");
-globalThis.__catalogue.push({ ...TEST_TEE, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" });
-/* The three KSh 5 test items, shipped at stock 0 and given stock the same way, for
-   the TI cases. Here because _order.js indexes the catalogue when it is imported. */
-const TEST_ITEMS = ["test-item-a", "test-item-b", "test-item-c"].map((slug) => SHIPPED.find((p) => p.slug === slug));
-const OPEN_ITEMS = TEST_ITEMS.map((item) => ({ ...item, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00" }));
-globalThis.__catalogue.push(...OPEN_ITEMS);
+
+/* TEST PRODUCT FIXTURES. The shop ships none (removed 7 December 2026), so the
+   T, W4 and TI cases bring their own: a KSh 10 shirt with colours and sizes, and
+   three KSh 5 items, one with both, one with a colour only, one with neither.
+   Here because _order.js indexes the catalogue when it is imported. */
+const testFixture = (slug, name, price, options = {}) => ({
+  slug, name, price, test: true, stock: 5, stockCountedAt: "2026-11-17T19:42:00+03:00", photos: [], leadTimeDays: null, ...options,
+});
+const labelled = (...labels) => labels.map((label) => ({ label, available: true }));
+const TEST_TEE = testFixture("test-tshirt", "Test T-shirt", 10, { colours: labelled("Black", "White"), sizes: labelled("S", "M", "XL", "XXL") });
+const OPEN_ITEMS = [
+  testFixture("test-item-a", "Test item A", 5, { colours: labelled("Black", "White"), sizes: labelled("Regular M", "Oversized M") }),
+  testFixture("test-item-b", "Test item B", 5, { colours: labelled("Black", "White"), sizes: [] }),
+  testFixture("test-item-c", "Test item C", 5, { sizes: [] }),
+];
+globalThis.__catalogue.push(TEST_TEE, ...OPEN_ITEMS);
 /* The nine shipped tees, for the W and X cases at the foot. */
 for (const slug of ["tee-do-i-look-like-i-care", "tee-trust-gods-plan", "tee-trust-no-one", "tee-kwani-mi-hudo", "tee-lion-back-print", "tee-white-line-art-face", "tee-white-yellow-hands", "tee-white-three-cats", "tee-white-woman-with-drink"]) {
   globalThis.__catalogue.push({ ...SHIPPED.find((p) => p.slug === slug) });
@@ -2895,11 +2900,15 @@ await check("T1. THE TEST SHIRT IS KSh 10 AT THE SERVER: one shirt to Nairobi CB
   eq((await record()).items[0].unitPrice, 10, "unit price recorded");
 });
 
-await check("T2. the shipped test shirt is a test product at stock 0, in t-shirts: it cannot be ordered until the owner confirms it", async () => {
-  eq(TEST_TEE.stock, 0, "shipped stock");
-  eq(TEST_TEE.price, 10, "shipped price");
-  eq(TEST_TEE.category, "t-shirts", "category");
-  eq(TEST_TEE.test, true, "flagged as a test product");
+await check("T2. at stock 0 the test shirt is refused and nothing is pushed", async () => {
+  TEST_TEE.stock = 0;
+  try {
+    const res = await push(CT([{ slug: "test-tshirt", qty: 1, colour: "Black", size: "M" }]));
+    eq(res.status, 409, "status");
+    eq(pushes.length, 0, "nothing pushed");
+  } finally {
+    TEST_TEE.stock = 5;
+  }
 });
 
 await check("T3. products.ts: a test product is not listed even with photographs, and test must be a boolean", async () => {
@@ -3448,11 +3457,11 @@ await check("W3. a colour the tee does not list is refused; no colour is refused
   }
 });
 
-/* Every tee has colours, so the colourless case runs on test-item-c: shipped with
-   no colour list and no sizes, and given stock above for the TI cases. */
+/* Every tee has colours, so the colourless case runs on the test-item-c fixture:
+   no colour list and no sizes. */
 await check("W4. a product with no colour list still refuses a colour and still takes a plain order", async () => {
   const p = OPEN_ITEMS.find((x) => x.slug === "test-item-c");
-  eq([p.colours, p.sizes?.length ?? 0], [undefined, 0], `${p.slug} ships with no colour and no size`);
+  eq([p.colours, p.sizes?.length ?? 0], [undefined, 0], `${p.slug} has no colour and no size`);
   eq((await push(CT([{ slug: p.slug, qty: 1, colour: "Black" }]))).status, 400, `${p.slug} refuses Black`);
   eq(pushes.length, 0, "nothing pushed");
   resetAll();
@@ -3579,14 +3588,26 @@ const ONE_OF_EACH = [
   { slug: "test-item-b", qty: 1, colour: "Black" },
   { slug: "test-item-c", qty: 1 },
 ];
-await check("TI1. the three shipped test items are KSh 5 test products with no photograph, at stock 0", async () => {
-  for (const item of TEST_ITEMS) {
-    eq(
-      [item.test, item.price, item.stock, item.stockCountedAt, item.category, item.photos],
-      [true, 5, 0, null, "accessories", []],
-      item.slug,
-    );
+/* The one rule about the shipped data: a test product is never left open. The
+   shop ships none today, so the self-test is what shows the guard still bites. */
+const assertTestProductsClosed = (data) =>
+  eq(data.filter((p) => p.test === true && p.stock !== 0).map((p) => p.slug), [], "test products with stock other than 0");
+
+await check("TI1 self-test. the guard FAILS on a test: true product with stock 1, and passes it at stock 0", async () => {
+  const other = { slug: "real-tee", stock: 20 };
+  let refusal = null;
+  try {
+    assertTestProductsClosed([other, { slug: "left-open", test: true, stock: 1 }]);
+  } catch (error) {
+    refusal = error.message;
   }
+  console.log(`        | guard on the stock 1 fixture: ${refusal ?? "no failure"}`);
+  has(refusal ?? "", "left-open", "the guard fails and names the product");
+  assertTestProductsClosed([other, { slug: "left-open", test: true, stock: 0 }]);
+});
+
+await check("TI1. every shipped test: true product has stock 0", async () => {
+  assertTestProductsClosed(SHIPPED);
 });
 
 await check("TI2. ONE OF EACH to Nairobi CBD pushes exactly 15, priced by the server whatever the client says", async () => {
@@ -3623,7 +3644,7 @@ await check("TI4. the alert for that order names each line in its own shape, wit
   has(text, "KSh 15", "the total");
 });
 
-await check("TI5. at the shipped stock of 0 the same basket is refused and nothing is pushed", async () => {
+await check("TI5. at stock 0 the same basket is refused and nothing is pushed", async () => {
   OPEN_ITEMS.forEach((item) => (item.stock = 0));
   try {
     const res = await push(CT(ONE_OF_EACH));

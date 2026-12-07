@@ -50,6 +50,8 @@ Nairobi, Kenya. Prices in KSh. Payment by M-Pesa.
 
 Dated 2 December 2026, at the owner's instruction: three test products (`test-item-a`, `test-item-b`, `test-item-c`) exist at KSh 5 with `test: true`, stock 0 and no photographs yet, and each is opened only for a live order by a temporary PR.
 
+Dated 7 December 2026: the four test products (`test-tshirt`, `test-item-a`, `test-item-b`, `test-item-c`) were removed at the owner's instruction. Their old orders keep display rows in `src/data/retired.json` (name and price, no colour or size). The `test` flag machinery is kept.
+
 ## The buyer
 
 Arrives **suspicious**, not curious. They have been burned by a vendor who took the

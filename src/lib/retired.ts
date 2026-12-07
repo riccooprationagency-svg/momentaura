@@ -15,6 +15,8 @@ export interface Retired {
   slug: string;
   name: string;
   price: number;
+  /** A test product's row: /order-received sends no pixel event for it. */
+  test?: boolean;
 }
 
 export const retired: Retired[] = data;
@@ -23,6 +25,9 @@ const seen = new Set<string>();
 for (const r of retired) {
   if (typeof r.slug !== "string" || !r.slug || typeof r.name !== "string" || !r.name || !Number.isInteger(r.price) || r.price < 1) {
     throw new Error(`retired.json: ${JSON.stringify(r)} needs a slug, a name and an integer price.`);
+  }
+  if (r.test !== undefined && typeof r.test !== "boolean") {
+    throw new Error(`retired.json: "${r.slug}" test must be true or false.`);
   }
   if (seen.has(r.slug)) throw new Error(`retired.json: "${r.slug}" is listed twice.`);
   seen.add(r.slug);
