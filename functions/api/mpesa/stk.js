@@ -166,11 +166,7 @@ export async function onRequest({ request, env }) {
    *
    * Closing the remaining gap needs an idempotency key we choose ourselves,
    * which Daraja's STK API does not offer. Recorded in BUILD-ORDER section 9. */
-  const measurementAgent = payload.adMeasurement === "yes"
-    ? request.headers.get("User-Agent")?.slice(0, 512)
-    : null;
   const record = {
-    ...(measurementAgent ? { measurementAgent } : {}),
     reference: ref,
     /* A size and a colour only on a line whose product has them, so a record for
        a pendant does not carry `size: null` that reads as a missing answer.
