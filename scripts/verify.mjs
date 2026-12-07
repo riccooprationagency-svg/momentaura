@@ -1210,6 +1210,33 @@ if (existsSync(DIST)) {
  * budget existed to be able to say. Nothing above is a template for writing a
  * fourth paragraph. This one is the argument against it, written now, while
  * nobody needs it and it is therefore still easy to mean.
+ *
+ * STEP 14, 7.5KB -> 9KB, AN OWNER OVERRIDE OF THE SENTENCE ABOVE, NOT A FOURTH
+ * ARGUMENT. On 7 December 2026 Ric instructed that a Meta pixel go on the site,
+ * having been told that the script sat at 7,668 of 7,680 bytes and that this
+ * file called the limit final. The sentence above stays true as written: the
+ * pixel did not fit, and nothing was cut to make it. The number moved because
+ * the owner decided the feature ships, and that decision is his to make about
+ * his own file. It is recorded here, and in CLAUDE.md, so that it reads as a
+ * decision and not as a budget following the file.
+ *
+ * WHAT IT BOUGHT: the pixel loader, ViewContent, AddToCart, InitiateCheckout and
+ * a Purchase fired from the confirmation screen once /api/mpesa/status says paid.
+ * That is roughly 1,060 bytes. A Meta ad test cannot be measured, and an
+ * optimiser cannot learn, from Landing Page Views alone.
+ *
+ * WHAT IT COST, and none of it is the bytes: the privacy page no longer says
+ * "no tracking pixels" and "no cookies", on a site whose buyer arrives suspicious
+ * and where every claim is meant to be checkable. The optional checkbox that
+ * gated sharing with Meta is gone, replaced by the pixel not loading on the
+ * production-host-only, Global-Privacy-Control, test-product and /track
+ * conditions in cart.ts, so the opt-in a buyer could see became an opt-out they
+ * have to know about.
+ *
+ * NOTHING WAS SHRUNK FIRST, which the rule above requires, and that is a miss
+ * recorded rather than hidden. The 9KB figure leaves about 490 bytes over the
+ * measured size. It is the new ceiling for the next owner decision, and this
+ * paragraph is still not a template for a fifth.
  */
 
 /* ---------- V4 — the one ld+json block, held to an allowlist ----------
@@ -1410,11 +1437,12 @@ if (existsSync(DIST)) {
   const js = files.filter((f) => f.endsWith(".js"));
   const fonts = files.filter((f) => f.endsWith(".woff2"));
 
-  // 7.5KB, AND FINAL. Raised from 7KB at step 13, from 6.5KB at step 10, from
-  // 5KB at step 8 — see the note above for what each bought and what was shrunk
-  // first. There is no fourth raise to argue for: a feature that does not fit
-  // is cut, or paid for by deleting something already here.
-  const SCRIPT_BUDGET = 7.5 * 1024;
+  // 9KB. Raised from 7.5KB on 7 December 2026 by the owner's instruction, to
+  // carry the Meta pixel — see STEP 14 in the note above, which says what it
+  // bought, what it cost, and that nothing was shrunk first. A feature that does
+  // not fit is still cut, or paid for by deleting something already here, unless
+  // the owner overrides that in writing the same way.
+  const SCRIPT_BUDGET = 9 * 1024;
   const CART = /^cart\.[A-Za-z0-9_-]+\.js$/;
 
   // The one bundle.
